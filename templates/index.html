@@ -36,6 +36,23 @@
         .glow-text { text-shadow: 0 0 8px currentColor; }
         input[type=range] { accent-color: #00ffa6; }
 
+        /* Dividend toggle */
+        .div-toggle {
+            display: flex; align-items: center; gap: 5px; cursor: pointer; user-select: none;
+        }
+        .div-toggle-label { font-size: 10px; font-weight: 700; color: #555; transition: color 0.2s; }
+        .div-toggle.active .div-toggle-label { color: #ffd93d; }
+        .div-toggle-track {
+            width: 32px; height: 16px; border-radius: 8px; background: #333;
+            position: relative; transition: background 0.2s; flex-shrink: 0;
+        }
+        .div-toggle.active .div-toggle-track { background: #ffd93d; }
+        .div-toggle-thumb {
+            width: 12px; height: 12px; border-radius: 50%; background: #888;
+            position: absolute; top: 2px; left: 2px; transition: all 0.2s;
+        }
+        .div-toggle.active .div-toggle-thumb { left: 18px; background: #fff; }
+
         /* Legend */
         .legend-wrap {
             display: flex; flex-wrap: wrap; justify-content: center;
@@ -91,19 +108,25 @@
             <!-- Tickers -->
             <div>
                 <label class="block text-xs text-gray-400 mb-1">Target Ticker(s) <span class="text-gray-600 text-[10px]">(comma-separated)</span></label>
-                <input type="text" id="input-target" value="NVDA" placeholder="e.g., NVDA,AAPL" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-[#00ffa6] outline-none uppercase font-bold text-sm text-center">
+                <input type="text" id="input-target" value="NVDA" placeholder="e.g., NVDA,AAPL,GOOG,TSLA" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-[#00ffa6] outline-none uppercase font-bold text-sm text-center">
             </div>
             <div>
                 <label class="block text-xs text-gray-400 mb-1">Comparison Ticker(s) <span class="text-gray-600 text-[10px]">(comma-separated)</span></label>
-                <input type="text" id="input-comp" value="SPY" placeholder="e.g., SPY,QQQ" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-sm text-center">
+                <input type="text" id="input-comp" value="QQQ" placeholder="e.g., SPY,QQQ" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-sm text-center">
             </div>
 
             <!-- Investment Amount -->
             <div>
                 <label class="block text-xs text-gray-400 mb-1">Investment Amount ($)</label>
-                <div class="flex items-center bg-gray-800 rounded-lg border border-gray-700 focus-within:border-[#00ffa6]">
+                <div class="flex items-center bg-gray-800 rounded-lg border border-gray-700 focus-within:border-[#00ffa6] overflow-hidden">
                     <span class="text-gray-500 font-bold pl-3 text-sm">$</span>
                     <input type="number" id="input-amount" value="1000" min="1" step="1" class="flex-1 bg-transparent text-white p-2.5 outline-none font-bold text-sm text-center">
+                    <div class="border-l border-gray-700 pl-3 pr-3 py-2 h-full flex self-stretch items-center bg-black/40">
+                        <div class="div-toggle" id="div-toggle" title="Show dividend income">
+                            <span class="div-toggle-label uppercase tracking-widest mr-1">DIV</span>
+                            <div class="div-toggle-track"><div class="div-toggle-thumb"></div></div>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -178,10 +201,13 @@
     <div id="ticker-legend" class="legend-wrap flex-shrink-0"></div>
 
     <!-- Event List (overlaid on chart, limited height) -->
-    <div id="event-list" class="absolute top-32 left-12 z-10 flex flex-col gap-0.5 text-[10px] font-bold tracking-wider pointer-events-none" style="max-height:180px;overflow:hidden"></div>
+    <div id="event-list" class="absolute top-32 left-12 z-10 flex flex-col gap-0 text-[10px] font-bold tracking-wider pointer-events-none" style="max-height:180px;overflow:hidden"></div>
 
     <!-- Chart -->
-    <div id="chart-container"></div>
+    <div class="relative flex-1 min-h-0 w-full mb-1 flex items-stretch">
+        <div id="chart-container" class="flex-1 min-w-0"></div>
+        <div id="right-leaderboard" class="absolute inset-0 pointer-events-none z-20 overflow-visible transition-opacity duration-300"></div>
+    </div>
 
     <!-- Date -->
     <div class="text-center py-0.5 flex-shrink-0">
@@ -221,6 +247,7 @@ let totalPoints = 0, currentIndex = 0;
 let animationInterval, animationStep = 1;
 let investStrategy = 'lump';
 let investAmount = 1000;
+let showDividends = false;
 
 const TARGET_COLORS = ['#00ffa6','#00ccff','#ff6b9d','#ffd93d','#c084fc','#f97316','#84cc16','#fb7185'];
 const COMP_COLORS = ['#aaaaaa','#cccccc','#888888','#bbbbbb','#999999','#777777','#dddddd','#666666'];
@@ -248,6 +275,7 @@ const metricsBar = document.getElementById('metrics-bar');
 const eventListPanel = document.getElementById('event-list');
 const legendPanel = document.getElementById('ticker-legend');
 const fullscreenBtn = document.getElementById('fullscreen-btn');
+const divToggle = document.getElementById('div-toggle');
 
 const chartDom = document.getElementById('chart-container');
 const myChart = echarts.init(chartDom);
@@ -267,15 +295,24 @@ fullscreenBtn.addEventListener('click', toggleFullscreen);
 document.addEventListener('fullscreenchange', () => { fullscreenBtn.innerText = document.fullscreenElement ? '✕' : '⛶'; setTimeout(() => myChart.resize(), 100); });
 document.addEventListener('webkitfullscreenchange', () => { fullscreenBtn.innerText = document.webkitFullscreenElement ? '✕' : '⛶'; setTimeout(() => myChart.resize(), 100); });
 
+// Dividend toggle
+divToggle.addEventListener('click', () => {
+    showDividends = !showDividends;
+    divToggle.classList.toggle('active', showDividends);
+});
+
 // ============================================================
 // Strategy selector
 // ============================================================
+const STRAT_DEFAULTS = { lump: 1000, daily: 1, weekly: 5, monthly: 100, yearly: 1000 };
+
 document.querySelectorAll('.strat-btn').forEach(btn => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('.strat-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         investStrategy = btn.dataset.strat;
         document.getElementById('strat-desc').innerText = STRAT_DESCS[investStrategy];
+        document.getElementById('input-amount').value = STRAT_DEFAULTS[investStrategy];
     });
 });
 
@@ -308,14 +345,36 @@ function fmtDate(s) {
 function fmtDollar(v) {
     if (v >= 10000000) return '$' + (v/1000000).toFixed(1) + 'M';
     if (v >= 1000000) return '$' + (v/1000000).toFixed(2) + 'M';
-    if (v >= 100000) return '$' + (v/1000).toFixed(1) + 'k';
-    return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
+    if (v >= 100000) return '$' + (v/1000).toFixed(0) + 'k';
+    return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:0}).format(v);
 }
 
 function fmtShort(v) { return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(v); }
 
 function hexRgba(hex, a) {
     return `rgba(${parseInt(hex.slice(1,3),16)},${parseInt(hex.slice(3,5),16)},${parseInt(hex.slice(5,7),16)},${a})`;
+}
+
+// Well-known ticker -> short display name mappings
+const KNOWN_NAMES = {
+    'SPY': 'S&P 500', 'QQQ': 'Nasdaq 100', 'DIA': 'Dow Jones',
+    'IWM': 'Russell 2000', 'VTI': 'Total Market', 'VOO': 'S&P 500',
+    'BND': 'US Bonds', 'GLD': 'Gold', 'SLV': 'Silver',
+    'TLT': 'Treasury 20Y', 'ARKK': 'ARK Innovation',
+    'VEA': 'Developed Mkt', 'VWO': 'Emerging Mkt',
+    'XLF': 'Financials', 'XLE': 'Energy', 'XLK': 'Technology',
+};
+
+// Shorten company name (e.g., "NVIDIA Corporation" -> "NVIDIA")
+function shortName(ticker, maxLen = 14) {
+    if (KNOWN_NAMES[ticker]) return KNOWN_NAMES[ticker];
+    const full = tickerNames[ticker] || ticker;
+    // Remove common suffixes
+    let s = full.replace(/\b(Corporation|Corp\.?|Inc\.?|Company|Co\.?|Ltd\.?|Limited|Holdings?|Group|Plc|N\.?V\.?|S\.?A\.?|ETF|Trust|Fund|Index|SPDR|iShares|Vanguard)\b/gi, '').replace(/,.*$/, '').trim();
+    // Collapse multiple spaces
+    s = s.replace(/\s+/g, ' ').trim();
+    if (s.length > maxLen) s = s.substring(0, maxLen - 1) + '…';
+    return s || ticker;
 }
 
 // ============================================================
@@ -356,40 +415,85 @@ function processMultiData(rawData, tickers) {
     if (!refFiltered.length) throw new Error("No overlapping data.");
 
     const dates = refFiltered.map(d => d.date);
-    const prices = {}, invested = {};
+    const prices = {}, invested = {}, divPrices = {};
 
-    // Get aligned raw prices
-    const rawMap = {};
+    // Get aligned raw prices and dividend data
+    const rawMap = {}, divMap = {};
     tickers.forEach((ticker, idx) => {
         if (idx === 0) {
             rawMap[ticker] = refFiltered.map(d => d.price);
+            // Build dividend map from raw data
+            const dm = {};
+            rawData[ticker].forEach(d => { if (d.dividend && d.dividend > 0) dm[d.date] = d.dividend; });
+            divMap[ticker] = dates.map(date => dm[date] || 0);
         } else {
             const filtered = rawData[ticker].filter(d => new Date(d.date) >= latestStart);
             const pm = {}; filtered.forEach(d => { pm[d.date] = d.price; });
             let lv = filtered[0].price;
             rawMap[ticker] = dates.map(date => { if (pm[date] !== undefined) lv = pm[date]; return lv; });
+            // Build dividend map
+            const dm = {};
+            rawData[ticker].forEach(d => { if (d.dividend && d.dividend > 0) dm[d.date] = d.dividend; });
+            divMap[ticker] = dates.map(date => dm[date] || 0);
         }
     });
 
     // Calculate portfolio values
     tickers.forEach(ticker => {
         const raw = rawMap[ticker];
+        const divs = divMap[ticker];
         let shares = 0, cumInv = 0;
-        const vals = [], invs = [];
+        let cumDiv = 0; // cumulative dividend income (cash, not reinvested)
+        const vals = [], invs = [], dVals = [];
 
         for (let i = 0; i < dates.length; i++) {
             if (isInvestDay(i, dates, investStrategy)) {
                 shares += investAmount / raw[i];
                 cumInv += investAmount;
             }
+            // Accumulate dividend income as cash (per-share dividend * shares held)
+            if (divs[i] > 0 && shares > 0) {
+                cumDiv += divs[i] * shares;
+            }
             vals.push(shares * raw[i]);
+            dVals.push(cumDiv);
             invs.push(cumInv);
         }
         prices[ticker] = vals;
+        divPrices[ticker] = dVals;
         invested[ticker] = invs;
     });
 
-    return { dates, prices, invested };
+    // Downsample output to bi-weekly (every 2 weeks) to smooth charting
+    const wDates = [], wPrices = {}, wDivPrices = {}, wInvested = {};
+    tickers.forEach(t => { wPrices[t] = []; wDivPrices[t] = []; wInvested[t] = []; });
+
+    let weekCount = 0;
+    for (let i = 0; i < dates.length; i++) {
+        // ALWAYS include the very first day as the starting point
+        if (i === 0) {
+            wDates.push(dates[i]);
+            tickers.forEach(t => {
+                wPrices[t].push(prices[t][i]);
+                wDivPrices[t].push(divPrices[t][i]);
+                wInvested[t].push(invested[t][i]);
+            });
+            continue;
+        }
+
+        // A day is the end of the week if it's the last day or the next day's weekday index is smaller/equal (Friday -> Monday)
+        const isEndOfWeek = i === dates.length - 1 || new Date(dates[i+1]).getDay() <= new Date(dates[i]).getDay();
+        if (isEndOfWeek) {
+            wDates.push(dates[i]);
+            tickers.forEach(t => {
+                wPrices[t].push(prices[t][i]);
+                wDivPrices[t].push(divPrices[t][i]);
+                wInvested[t].push(invested[t][i]);
+            });
+        }
+    }
+
+    return { dates: wDates, prices: wPrices, divPrices: wDivPrices, invested: wInvested };
 }
 
 // ============================================================
@@ -442,11 +546,13 @@ fetchBtn.addEventListener('click', async () => {
         }
         fullData.events = events;
 
-        // Subtitle
+        // Subtitle — use company names for title
         const freq = {lump:'Invested',daily:'/Day',weekly:'/Week',monthly:'/Month',yearly:'/Year'};
         const amtLabel = fmtShort(investAmount);
         const subSuffix = investStrategy === 'lump' ? `${amtLabel} Invested` : `${amtLabel}${freq[investStrategy]}`;
-        document.getElementById('chart-title').innerText = `${targetTickers.join(', ')} vs ${compTickers.join(', ')}`;
+        const targetNames = targetTickers.map(t => shortName(t, 20));
+        const compNames = compTickers.map(t => shortName(t, 20));
+        document.getElementById('chart-title').innerText = `${targetNames.join(', ')} vs ${compNames.join(', ')}`;
         document.getElementById('chart-subtitle').innerText = `${subSuffix} · ${period} Years`;
 
         // Show/hide Invested metric based on strategy
@@ -454,7 +560,7 @@ fetchBtn.addEventListener('click', async () => {
         document.getElementById('inv-div').style.display = showInvested ? '' : 'none';
         document.getElementById('inv-block').style.display = showInvested ? '' : 'none';
 
-        const targetFrames = 800 / parseFloat(speedSlider.value);
+        const targetFrames = 1600 / parseFloat(speedSlider.value);
         animationStep = Math.max(1, Math.ceil(totalPoints / targetFrames));
 
         buildLegend();
@@ -481,7 +587,7 @@ function buildLegend() {
         const c = tickerColors[ticker];
         const el = document.createElement('div');
         el.className = 'legend-item';
-        el.innerHTML = `<span class="legend-dot" style="background:${c}"></span><span class="legend-ticker" style="color:${c}">${ticker}</span><span class="legend-value glow-text" style="color:${c}" id="val-${ticker}">${fmtDollar(investAmount)}</span>`;
+        el.innerHTML = `<span class="legend-dot" style="background:${c}"></span><span class="legend-ticker" style="color:${c}">${ticker}</span><span class="legend-value glow-text" style="color:${c}" id="val-${ticker}">0.00%</span>`;
         legendPanel.appendChild(el);
     });
 }
@@ -512,44 +618,73 @@ function initChart() {
 
     allTickers.forEach(t => {
         const el = document.getElementById(`val-${t}`);
-        if (el) el.innerText = fmtDollar(investAmount);
+        if (el) el.innerText = '0.00%';
     });
 
     metricsBar.classList.remove('hidden');
     document.getElementById('metric-cagr').innerText = '0.00%';
     document.getElementById('metric-cagr').style.color = '#00ffa6';
     document.getElementById('metric-mdd').innerText = '0.00%';
-    document.getElementById('metric-recovery').innerText = '0d';
-    if (investStrategy !== 'lump') document.getElementById('metric-invested').innerText = fmtShort(investAmount);
 
-    const series = allTickers.map((ticker, i) => {
+    const lbContainer = document.getElementById('right-leaderboard');
+    if (lbContainer) {
+        lbContainer.innerHTML = '';
+        allTickers.forEach(ticker => {
+            const color = tickerColors[ticker];
+            lbContainer.innerHTML += `<div id="lb-item-${ticker}" class="absolute transition-all duration-300 ease-out flex flex-col justify-center" style="top:0px; left:0px; color:${color}; opacity:0;"><div class="font-black text-[9px] uppercase leading-none truncate bg-black/50 px-1 py-0.5 rounded-t">${shortName(ticker)}</div><div id="lb-val-${ticker}" class="font-bold text-[9px] leading-tight text-white bg-black/50 px-1 pb-0.5 rounded-b"></div></div>`;
+            if (showDividends) {
+                lbContainer.innerHTML += `<div id="lb-item-${ticker}-DIV" class="absolute transition-all duration-300 ease-out flex flex-col justify-center" style="top:0px; left:0px; color:${color}; opacity:0;"><div class="font-black text-[9px] uppercase leading-none truncate bg-black/50 px-1 py-0.5 rounded-t">${shortName(ticker)} DIV</div><div id="lb-val-${ticker}-DIV" class="font-bold text-[9px] leading-tight text-white bg-black/50 px-1 pb-0.5 rounded-b"></div></div>`;
+            }
+        });
+    }
+
+    const series = [];
+    allTickers.forEach((ticker, i) => {
         const color = tickerColors[ticker];
         const isT = targetTickers.includes(ticker), isP = (i === 0);
+        const label = shortName(ticker);
+        
         const s = {
             name: ticker, type: 'line', data: [], smooth: true, symbol: 'none',
-            lineStyle: { width: isP ? 2 : (isT ? 1.5 : 1), color, type: isT ? 'solid' : 'dashed' },
+            lineStyle: { width: isP ? 2 : 1, color: color, type: 'solid', shadowBlur: isT ? 12 : 5, shadowColor: color },
+            endLabel: { show: false },
+            labelLayout: { moveOverlap: 'shiftY' },
             z: isP ? 10 : (isT ? 5 : 1)
         };
         if (isP) {
-            s.areaStyle = { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:hexRgba(color,0.18)},{offset:1,color:hexRgba(color,0)}]) };
+            s.areaStyle = { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:hexRgba(color,0.25)},{offset:1,color:hexRgba(color,0)}]) };
             s.markPoint = { data: [], animation: false, label: { show: false } };
+        } else if (isT) {
+            s.areaStyle = { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:hexRgba(color,0.1)},{offset:1,color:hexRgba(color,0)}]) };
         }
-        return s;
+        series.push(s);
+
+        if (showDividends) {
+            series.push({
+                name: ticker + ' DIV', type: 'line', data: [], smooth: true, symbol: 'none',
+                lineStyle: { width: 1, color: color, type: 'solid', opacity: 0.7, shadowBlur: 3, shadowColor: color },
+                endLabel: { show: false },
+                labelLayout: { moveOverlap: 'shiftY' },
+                z: isP ? 9 : 4
+            });
+        }
     });
 
     myChart.setOption({
-        animation: false,
-        grid: { top: 8, bottom: 44, left: 6, right: 18, containLabel: true },
+        animation: true,
+        animationDurationUpdate: 54,
+        animationEasingUpdate: 'linear',
+        grid: { top: 8, bottom: 44, left: 6, right: 10, containLabel: true },
         xAxis: {
             type: 'category', data: [],
-            axisLine: { lineStyle: { color: '#444' } },
-            axisLabel: { color: '#999', showMaxLabel: true, fontWeight: 'bold', fontSize: 9,
-                formatter: v => { const d = new Date(v); const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']; return `${m[d.getMonth()]} '${d.getFullYear().toString().slice(-2)}`; }
+            axisLine: { show: false },
+            axisLabel: { color: '#999', margin: 14, showMaxLabel: true, fontWeight: 'bold', fontSize: 9,
+                formatter: v => { return new Date(v).getFullYear().toString(); }
             },
             axisTick: { show: false }
         },
         yAxis: {
-            type: 'value', min: 'dataMin', max: 'dataMax',
+            type: 'value', min: v => showDividends ? 0 : v.min - (v.max - v.min)*0.02, max: v => v.max * 1.35,
             splitLine: { lineStyle: { color: '#1a1a1a', type: 'dashed' } },
             axisLabel: { color: '#999', fontWeight: 'bold', fontSize: 9,
                 formatter: v => { if (v >= 1e6) return '$'+(v/1e6).toFixed(1)+'M'; if (v >= 1e3) return '$'+(v/1e3).toFixed(1)+'k'; return '$'+Math.floor(v); }
@@ -574,7 +709,10 @@ function updateChart() {
         }, 3000);
     }
 
-    const curDates = fullData.dates.slice(0, currentIndex + 1);
+    // Dynamic X-axis lookahead buffer (keeps line tip hovering at ~80% width)
+    let lookAhead = Math.max(15, Math.floor(currentIndex * 0.25));
+    let xLimit = Math.min(fullData.dates.length, currentIndex + lookAhead + 1);
+    const curDates = fullData.dates.slice(0, xLimit);
     const curEvents = fullData.events.filter(e => e.triggerIndex <= currentIndex);
 
     const mp = curEvents.map(e => ({
@@ -583,23 +721,92 @@ function updateChart() {
         itemStyle: { color: e.type === 'drop' ? '#ff4444' : '#00a8ff' }
     }));
 
-    const su = allTickers.map((t, i) => {
+    const su = [];
+    allTickers.forEach((t, i) => {
         const d = fullData.prices[t].slice(0, currentIndex + 1);
         const u = { data: d };
         if (i === 0) u.markPoint = { data: mp, animation: false, label: { show: false } };
-        return u;
+        su.push(u);
+
+        if (showDividends) {
+            su.push({ data: fullData.divPrices[t].slice(0, currentIndex + 1) });
+        }
     });
 
     myChart.setOption({ xAxis: { data: curDates }, series: su });
+
+    // Right-side Leaderboard
+    const lb = document.getElementById('right-leaderboard');
+    if (lb && currentIndex > 0) {
+        lb.classList.remove('opacity-0');
+        let items = [];
+        allTickers.forEach(t => {
+            const v = fullData.prices[t][Math.min(currentIndex, fullData.prices[t].length - 1)];
+            items.push({ t: t, v: v, label: shortName(t) });
+            if (showDividends) {
+                const dv = fullData.divPrices[t][Math.min(currentIndex, fullData.divPrices[t].length - 1)];
+                items.push({ t: t + '-DIV', v: dv, label: shortName(t) + ' DIV', isDiv: true });
+            }
+        });
+        items.sort((a,b) => b.v - a.v);
+
+        let placed = [];
+        const LABEL_H = 22;
+
+        items.forEach(item => {
+            // Option 3 Mix: Use a smoothed anchor (Moving Average of last 12 points ~ 3 months)
+            const tickerKey = item.t.replace('-DIV', '');
+            const sourceArr = item.isDiv ? fullData.divPrices[tickerKey] : fullData.prices[tickerKey];
+            const startIdx = Math.max(0, currentIndex - 11);
+            const window = sourceArr.slice(startIdx, currentIndex + 1);
+            const avgV = window.reduce((a, b) => a + b, 0) / window.length;
+
+            let coords = myChart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [fullData.dates[currentIndex], avgV]);
+            if (!coords) return;
+
+            let x = coords[0];
+            let y = coords[1];
+            y -= (LABEL_H / 2);
+
+            // Vertical collision resolution
+            if (placed.length > 0 && y < placed[placed.length - 1] + LABEL_H + 2) {
+                y = placed[placed.length - 1] + LABEL_H + 2;
+            }
+            placed.push(y);
+
+            const el = document.getElementById(`lb-item-${item.t}`);
+            const valEl = document.getElementById(`lb-val-${item.t}`);
+            if (el && valEl) {
+                const chartW = myChart.getWidth();
+                let finalX = x + 4; // Default to right side
+                let finalY = y;
+
+                // Edge detection: If label is too close to the right edge, flip it to the left
+                if (x > chartW - 70) {
+                    finalX = x - 68; // Move to the left of the point
+                    finalY = y - 18; // Shift up slightly to avoid overlapping the line tip
+                    if (finalY < 10) finalY = y + 18; // If hitting top, shift down instead
+                }
+
+                el.style.left = finalX + 'px';
+                el.style.top = finalY + 'px';
+                el.style.display = Math.floor(item.v) === 0 ? 'none' : 'flex';
+                el.style.opacity = '1';
+                valEl.innerText = fmtDollar(item.v);
+            }
+        });
+    }
 
     // Legend values
     allTickers.forEach(t => {
         const v = fullData.prices[t][Math.min(currentIndex, fullData.prices[t].length - 1)];
         const el = document.getElementById(`val-${t}`);
         if (el) {
-            el.innerText = fmtDollar(v);
+            const inv = fullData.invested[t][Math.min(currentIndex, fullData.invested[t].length - 1)];
+            const returnPct = inv > 0 ? ((v - inv) / inv) * 100 : 0;
+            const sign = returnPct > 0 ? '+' : '';
+            el.innerText = sign + returnPct.toFixed(2) + '%';
             if (targetTickers.includes(t)) {
-                const inv = fullData.invested[t][Math.min(currentIndex, fullData.invested[t].length - 1)];
                 el.style.color = v >= inv ? tickerColors[t] : '#ff4444';
             }
         }
@@ -610,7 +817,7 @@ function updateChart() {
     // Events
     eventListPanel.innerHTML = curEvents.slice(-6).map(e => {
         const c = e.type === 'drop' ? 'text-[#ff4444]' : 'text-[#00a8ff]';
-        return `<div class="${c} bg-black/60 border border-gray-800 px-1.5 py-0.5 rounded backdrop-blur-sm shadow">${fmtDate(e.date)} : ${e.label}</div>`;
+        return `<div class="${c} bg-black/60 border border-gray-800 px-1.5 py-0 rounded backdrop-blur-sm shadow mb-[1px]">${fmtDate(e.date)} : ${e.label}</div>`;
     }).join('');
 
     // Metrics
@@ -657,7 +864,7 @@ startBtn.addEventListener('click', () => {
     initChart();
     startBtn.classList.add('hidden');
     resetBtn.classList.add('hidden');
-    animationInterval = setInterval(updateChart, 50);
+    animationInterval = setInterval(updateChart, 54);
 });
 
 window.addEventListener('resize', () => myChart.resize());

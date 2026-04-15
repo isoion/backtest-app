@@ -28,6 +28,15 @@ def init_db():
             UNIQUE(ticker, date)
         )
     ''')
+    # 배당금 데이터를 저장할 테이블
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS daily_dividends (
+            ticker TEXT,
+            date TEXT,
+            dividend REAL,
+            UNIQUE(ticker, date)
+        )
+    ''')
     # 종목 이름(회사명/ETF명)을 저장할 테이블 추가
     c.execute('''
         CREATE TABLE IF NOT EXISTS ticker_info (
@@ -37,6 +46,7 @@ def init_db():
     ''')
     # 인덱스 생성으로 검색 속도 최적화
     c.execute('CREATE INDEX IF NOT EXISTS idx_ticker_date ON daily_prices(ticker, date)')
+    c.execute('CREATE INDEX IF NOT EXISTS idx_div_ticker_date ON daily_dividends(ticker, date)')
     conn.commit()
     conn.close()
 
@@ -52,7 +62,8 @@ def fetch_and_save_data(ticker):
         raise ValueError(f"[{ticker}] 데이터를 찾을 수 없습니다. 상장폐지 또는 티커 오류입니다.")
 
     # 데이터베이스 삽입을 위한 리스트 변환 (Index 활용으로 파싱 오류 방어)
-    records = []
+    price_records = []
+    div_records = []
     for date_obj, row in df.iterrows():
         # 인덱스 객체를 직접 문자열로 포맷팅
         date_str = date_obj.strftime('%Y-%m-%d')
@@ -60,7 +71,10 @@ def fetch_and_save_data(ticker):
         if pd.isna(row['Close']):
             continue
         price = float(row['Close'])
-        records.append((ticker, date_str, price))
+        price_records.append((ticker, date_str, price))
+        # 배당금 데이터 저장 (배당이 있는 날만)
+        if 'Dividends' in row and not pd.isna(row['Dividends']) and float(row['Dividends']) > 0:
+            div_records.append((ticker, date_str, float(row['Dividends'])))
 
     # DB에 일괄 저장 (DB Lock 방지를 위해 timeout 설정)
     conn = sqlite3.connect(DB_NAME, timeout=10)
@@ -68,10 +82,14 @@ def fetch_and_save_data(ticker):
     c.executemany('''
         INSERT OR IGNORE INTO daily_prices (ticker, date, price)
         VALUES (?, ?, ?)
-    ''', records)
+    ''', price_records)
+    c.executemany('''
+        INSERT OR IGNORE INTO daily_dividends (ticker, date, dividend)
+        VALUES (?, ?, ?)
+    ''', div_records)
     conn.commit()
     conn.close()
-    print(f"[{ticker}] DB 저장 완료! (총 {len(records)}일치 데이터)")
+    print(f"[{ticker}] DB 저장 완료! (가격 {len(price_records)}일, 배당 {len(div_records)}건)")
 
 # ==========================================
 # 3. 백엔드 API 라우트
@@ -153,7 +171,12 @@ def get_backtest_data():
             conn.close()
             return jsonify({"error": f"[{ticker}] {years}년 전의 과거 데이터가 존재하지 않습니다. (최근 상장 종목일 수 있음)"}), 400
 
-        result_data[ticker] = [{"date": r[0], "price": r[1]} for r in rows]
+        # 배당금 데이터도 함께 조회
+        c.execute("SELECT date, dividend FROM daily_dividends WHERE ticker=? AND date >= ? ORDER BY date ASC", (ticker, start_date))
+        div_rows = c.fetchall()
+        div_map = {r[0]: r[1] for r in div_rows}
+
+        result_data[ticker] = [{"date": r[0], "price": r[1], "dividend": div_map.get(r[0], 0)} for r in rows]
 
     conn.close()
     return jsonify(result_data)
