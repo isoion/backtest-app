@@ -6,7 +6,12 @@ import pandas as pd
 import os
 
 app = Flask(__name__)
-DB_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stock_data.db")
+
+# Render 환경에서는 /tmp에 DB 저장 (앱 디렉토리는 읽기 전용일 수 있음)
+if os.environ.get('RENDER'):
+    DB_NAME = "/tmp/stock_data.db"
+else:
+    DB_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stock_data.db")
 
 # ==========================================
 # 1. 데이터베이스(SQLite) 초기화 설정
