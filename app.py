@@ -78,12 +78,17 @@ def fetch_and_save_data(ticker):
 # ==========================================
 @app.route('/api/backtest', methods=['GET'])
 def get_backtest_data():
-    target = request.args.get('target', '').upper()
-    comp = request.args.get('comp', '').upper()
+    target_str = request.args.get('target', '').upper()
+    comp_str = request.args.get('comp', '').upper()
     period_str = request.args.get('period', '20')
 
-    if not target or not comp:
-        return jsonify({"error": "종목 티커를 모두 입력해주세요."}), 400
+    # 쉼표로 구분된 다중 티커 파싱
+    targets = [t.strip() for t in target_str.split(',') if t.strip()]
+    comps = [c.strip() for c in comp_str.split(',') if c.strip()]
+    all_tickers = targets + comps
+
+    if not targets or not comps:
+        return jsonify({"error": "Target과 Comparison 티커를 각각 하나 이상 입력해주세요."}), 400
 
     years = int(period_str.replace('y', ''))
     start_date = (datetime.now() - timedelta(days=years*365)).strftime('%Y-%m-%d')
@@ -91,7 +96,7 @@ def get_backtest_data():
     result_data = {}
 
     # 1단계: 데이터 최신화 로직 (DB 락 방지를 위한 커넥션 분리)
-    for ticker in [target, comp]:
+    for ticker in all_tickers:
         conn = sqlite3.connect(DB_NAME, timeout=10)
         c = conn.cursor()
         # DB에 저장된 해당 종목의 가장 최근 날짜 확인
@@ -120,7 +125,7 @@ def get_backtest_data():
 
     # 종목 이름(회사명/ETF명) 가져오기 로직
     names = {}
-    for ticker in [target, comp]:
+    for ticker in all_tickers:
         c.execute("SELECT name FROM ticker_info WHERE ticker=?", (ticker,))
         name_row = c.fetchone()
         if name_row and name_row[0]:
@@ -137,8 +142,10 @@ def get_backtest_data():
             names[ticker] = name
 
     result_data['names'] = names
+    result_data['targets'] = targets
+    result_data['comps'] = comps
 
-    for ticker in [target, comp]:
+    for ticker in all_tickers:
         c.execute("SELECT date, price FROM daily_prices WHERE ticker=? AND date >= ? ORDER BY date ASC", (ticker, start_date))
         rows = c.fetchall()
 

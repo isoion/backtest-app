@@ -2,38 +2,99 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Short-form Backtest Visualization</title>
     <meta name="description" content="Compare stock performance with animated backtest visualization. Growth of $1,000 over time.">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;700;900&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
     <style>
-        body { font-family: 'Pretendard', sans-serif; background-color: #000000; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; color: #ffffff; }
-        .video-container { width: 100%; max-width: 450px; height: 100%; max-height: 800px; background-color: #111111; display: flex; flex-direction: column; position: relative; box-shadow: 0 0 20px rgba(255,255,255,0.1); }
-        #chart-container { flex-grow: 1; width: 100%; }
-        .glow-text-target { text-shadow: 0 0 10px rgba(0, 255, 170, 0.7); }
-        .glow-text-comp { text-shadow: 0 0 10px rgba(170, 170, 170, 0.7); }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: #000000;
+            display: flex;
+            justify-content: center;
+            align-items: stretch;
+            min-height: 100vh;
+            min-height: 100dvh;
+            margin: 0;
+            color: #ffffff;
+        }
+        .video-container {
+            width: 100%;
+            max-width: 450px;
+            min-height: 100vh;
+            min-height: 100dvh;
+            background-color: #111111;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 0 20px rgba(255,255,255,0.1);
+        }
+        #chart-container { flex-grow: 1; width: 100%; min-height: 280px; }
+        .glow-text { text-shadow: 0 0 10px currentColor; }
         input[type=range] { accent-color: #00ffa6; }
+
+        /* Legend styles */
+        .legend-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px 12px;
+            padding: 0 20px;
+            margin-bottom: 8px;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 0;
+        }
+        .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .legend-ticker {
+            font-size: 10px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex-shrink: 0;
+        }
+        .legend-value {
+            font-size: 13px;
+            font-weight: 900;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Safe area & mobile padding */
+        .bottom-safe {
+            padding-bottom: max(12px, env(safe-area-inset-bottom));
+        }
     </style>
 </head>
 <body>
 
-    <div class="video-container">
+    <div class="video-container" id="app-container">
 
         <!-- 설정 오버레이 화면 -->
-        <div id="setup-screen" class="absolute inset-0 bg-black/95 z-50 flex flex-col p-8 overflow-y-auto">
-            <h2 class="text-2xl font-bold mb-6 text-center text-[#00ffa6]">Backtest Settings</h2>
+        <div id="setup-screen" class="absolute inset-0 bg-black/95 z-50 flex flex-col p-6 overflow-y-auto bottom-safe">
+            <h2 class="text-2xl font-bold mb-5 text-center text-[#00ffa6]">Backtest Settings</h2>
 
-            <div class="flex flex-col gap-5">
+            <div class="flex flex-col gap-4">
                 <div>
-                    <label class="block text-sm text-gray-400 mb-1">Target Ticker</label>
-                    <input type="text" id="input-target" value="MSFT" placeholder="e.g., MSFT" class="w-full bg-gray-800 text-white p-3 rounded-lg border border-gray-700 focus:border-[#00ffa6] outline-none uppercase font-bold text-lg text-center">
+                    <label class="block text-sm text-gray-400 mb-1">Target Ticker(s) <span class="text-gray-600 text-xs">(comma-separated)</span></label>
+                    <input type="text" id="input-target" value="MSFT" placeholder="e.g., MSFT or MSFT,AAPL,GOOG" class="w-full bg-gray-800 text-white p-3 rounded-lg border border-gray-700 focus:border-[#00ffa6] outline-none uppercase font-bold text-base text-center">
                 </div>
 
                 <div>
-                    <label class="block text-sm text-gray-400 mb-1">Comparison Ticker</label>
-                    <input type="text" id="input-comp" value="QQQ" placeholder="e.g., QQQ" class="w-full bg-gray-800 text-white p-3 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-lg text-center">
+                    <label class="block text-sm text-gray-400 mb-1">Comparison Ticker(s) <span class="text-gray-600 text-xs">(comma-separated)</span></label>
+                    <input type="text" id="input-comp" value="QQQ" placeholder="e.g., QQQ or QQQ,SPY" class="w-full bg-gray-800 text-white p-3 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-base text-center">
                 </div>
 
                 <div>
@@ -41,7 +102,7 @@
                         <span>Period</span>
                         <span id="period-display" class="text-[#00ffa6] font-bold">Last 20 Years</span>
                     </label>
-                    <input type="range" id="input-period" min="1" max="40" step="1" value="20" list="period-marks" class="w-full mt-2 cursor-pointer">
+                    <input type="range" id="input-period" min="1" max="40" step="1" value="20" list="period-marks" class="w-full mt-1 cursor-pointer">
                     <datalist id="period-marks">
                         <option value="1"></option><option value="5"></option><option value="10"></option>
                         <option value="15"></option><option value="20"></option><option value="25"></option>
@@ -57,27 +118,27 @@
                         <span>Visualization Speed</span>
                         <span id="speed-display" class="text-[#00ffa6] font-bold">1.0x</span>
                     </label>
-                    <input type="range" id="input-speed" min="0.1" max="3.0" step="0.1" value="1.0" list="speed-marks" class="w-full mt-2 cursor-pointer">
+                    <input type="range" id="input-speed" min="0.1" max="3.0" step="0.1" value="1.0" list="speed-marks" class="w-full mt-1 cursor-pointer">
                     <datalist id="speed-marks">
-                        <option value="0.1"></option>
-                        <option value="1.0"></option>
-                        <option value="2.0"></option>
-                        <option value="3.0"></option>
+                        <option value="0.1"></option><option value="1.0"></option><option value="2.0"></option><option value="3.0"></option>
                     </datalist>
                     <div class="flex justify-between text-xs text-gray-500 mt-1">
                         <span>0.1x</span><span>1x</span><span>2x</span><span>3x</span>
                     </div>
                 </div>
 
-                <button id="fetch-btn" class="mt-4 bg-[#00ffa6] text-black font-bold py-4 rounded-lg shadow-lg hover:bg-green-400 transition w-full text-lg">
+                <button id="fetch-btn" class="mt-3 bg-[#00ffa6] text-black font-bold py-4 rounded-lg shadow-lg hover:bg-green-400 transition w-full text-lg">
                     Fetch & Prepare Data
                 </button>
             </div>
 
-            <div id="loading-spinner" class="hidden mt-6 flex flex-col items-center text-center">
+            <div id="loading-spinner" class="hidden mt-5 flex flex-col items-center text-center">
                 <div class="w-8 h-8 border-4 border-[#00ffa6] border-t-transparent rounded-full animate-spin"></div>
                 <p id="loading-text" class="text-sm text-[#00ffa6] mt-3 animate-pulse">Checking DB... <br>(First download may take a moment)</p>
             </div>
+
+            <!-- Copyright in setup screen -->
+            <p class="text-center text-gray-600 text-[10px] mt-auto pt-4">Built with AI by Coreano AI. All rights reserved.</p>
         </div>
 
         <!-- 에러 모달 -->
@@ -86,63 +147,76 @@
         </div>
 
         <!-- 메인 시각화 화면 -->
-        <div class="p-6 text-center z-10 pt-10">
-            <h1 id="chart-title" class="text-white text-xl font-bold mb-1 px-2 truncate">Target vs Comp</h1>
-            <p id="chart-subtitle" class="text-gray-400 text-sm">Growth of $1,000 (Period)</p>
+        <div class="p-4 text-center pt-6 flex-shrink-0">
+            <h1 id="chart-title" class="text-white text-lg font-bold mb-1 px-2 truncate">Target vs Comp</h1>
+            <p id="chart-subtitle" class="text-gray-400 text-xs">Growth of $1,000 (Period)</p>
         </div>
 
-        <div class="flex justify-between px-6 mb-4 z-10 gap-4">
-            <div class="flex flex-col flex-1 min-w-0">
-                <span id="label-target" class="text-[#00ffa6] text-[11px] font-bold truncate">Target</span>
-                <span id="target-roi" class="text-white text-3xl font-black glow-text-target truncate">$1,000.00</span>
-            </div>
-            <div class="flex flex-col flex-1 text-right min-w-0">
-                <span id="label-comp" class="text-gray-400 text-[11px] font-bold truncate">Comparison</span>
-                <span id="comp-roi" class="text-gray-300 text-3xl font-black glow-text-comp truncate">$1,000.00</span>
-            </div>
+        <!-- Dynamic Legend -->
+        <div id="ticker-legend" class="legend-grid flex-shrink-0">
+            <!-- Dynamically generated -->
         </div>
 
         <!-- Event List Panel -->
-        <div id="event-list" class="absolute top-44 left-20 z-10 flex flex-col gap-0.5 text-[9px] font-bold tracking-wider pointer-events-none">
+        <div id="event-list" class="absolute top-40 left-16 z-10 flex flex-col gap-0.5 text-[9px] font-bold tracking-wider pointer-events-none">
         </div>
 
         <div id="chart-container"></div>
 
-        <!-- Metrics Panel (MDD, CAGR, Recovery) -->
-        <div id="metrics-panel" class="absolute bottom-32 right-6 flex flex-col text-right z-10 p-3 bg-black/60 rounded border border-gray-800 shadow-xl backdrop-blur-md hidden">
-            <div class="text-gray-400 text-[10px] font-bold mb-2 uppercase tracking-widest text-center">Target Metrics</div>
-            <div class="flex justify-between gap-6 text-xs mb-1">
+        <!-- Metrics Panel -->
+        <div id="metrics-panel" class="absolute bottom-28 right-4 flex flex-col text-right z-10 p-2.5 bg-black/60 rounded border border-gray-800 shadow-xl backdrop-blur-md hidden">
+            <div class="text-gray-400 text-[9px] font-bold mb-1.5 uppercase tracking-widest text-center">Primary Target</div>
+            <div class="flex justify-between gap-4 text-[11px] mb-0.5">
                 <span class="text-gray-400">CAGR</span>
                 <span id="metric-cagr" class="text-[#00ffa6] font-bold">0.00%</span>
             </div>
-            <div class="flex justify-between gap-6 text-xs mb-1">
+            <div class="flex justify-between gap-4 text-[11px] mb-0.5">
                 <span class="text-gray-400">MDD</span>
                 <span id="metric-mdd" class="text-[#ff4444] font-bold">0.00%</span>
             </div>
-            <div class="flex justify-between gap-6 text-xs">
+            <div class="flex justify-between gap-4 text-[11px]">
                 <span class="text-gray-400">Recovery</span>
                 <span id="metric-recovery" class="text-white font-bold">0 days</span>
             </div>
         </div>
 
-        <div class="absolute bottom-6 left-0 w-full flex justify-between px-6 z-20">
-            <button id="reset-btn" class="bg-gray-800 text-white font-bold py-3 px-6 rounded-full hover:bg-gray-700 transition shadow-lg text-sm hidden">⚙️ Settings</button>
-            <button id="start-btn" class="bg-white text-black font-bold py-3 px-6 rounded-full shadow-lg hover:bg-gray-200 transition transform hover:scale-105 flex-1 ml-2 hidden">▶ Start Record</button>
+        <!-- 날짜 표시 -->
+        <div class="text-center py-1 flex-shrink-0">
+            <span id="current-date" class="text-gray-400 font-bold tracking-wider text-xs bg-black/50 px-3 py-0.5 rounded-full">-</span>
         </div>
 
-        <!-- 날짜 표시 -->
-        <div class="absolute bottom-8 left-0 w-full text-center z-10">
-            <span id="current-date" class="text-gray-400 font-bold tracking-wider text-sm bg-black/50 px-4 py-1 rounded-full">-</span>
+        <!-- Action Buttons -->
+        <div class="flex justify-between px-4 pb-2 gap-2 flex-shrink-0">
+            <button id="reset-btn" class="bg-gray-800 text-white font-bold py-3 px-5 rounded-full hover:bg-gray-700 transition shadow-lg text-sm hidden">⚙️ Settings</button>
+            <button id="start-btn" class="bg-white text-black font-bold py-3 px-5 rounded-full shadow-lg hover:bg-gray-200 transition transform hover:scale-105 flex-1 hidden">▶ Start Record</button>
         </div>
+
+        <!-- Copyright -->
+        <p class="text-center text-gray-600 text-[9px] pb-2 bottom-safe flex-shrink-0">Built with AI by Coreano AI. All rights reserved.</p>
     </div>
 
     <script>
+        // ==========================================
+        // Global State
+        // ==========================================
         let fullData = null;
+        let targetTickers = [];
+        let compTickers = [];
+        let allTickers = [];
+        let tickerColors = {};
+        let tickerNames = {};
         let totalPoints = 0;
         let currentIndex = 0;
         let animationInterval;
         let animationStep = 1;
 
+        // Color palettes: vibrant for targets, muted for comparisons
+        const TARGET_COLORS = ['#00ffa6', '#00ccff', '#ff6b9d', '#ffd93d', '#c084fc', '#f97316', '#84cc16', '#fb7185'];
+        const COMP_COLORS = ['#aaaaaa', '#cccccc', '#888888', '#bbbbbb', '#999999', '#777777', '#dddddd', '#666666'];
+
+        // ==========================================
+        // DOM References
+        // ==========================================
         const setupScreen = document.getElementById('setup-screen');
         const fetchBtn = document.getElementById('fetch-btn');
         const loadingSpinner = document.getElementById('loading-spinner');
@@ -153,10 +227,14 @@
         const periodSlider = document.getElementById('input-period');
         const metricsPanel = document.getElementById('metrics-panel');
         const eventListPanel = document.getElementById('event-list');
+        const legendPanel = document.getElementById('ticker-legend');
 
         const chartDom = document.getElementById('chart-container');
         const myChart = echarts.init(chartDom);
 
+        // ==========================================
+        // UI Event Listeners
+        // ==========================================
         speedSlider.addEventListener('input', (e) => {
             document.getElementById('speed-display').innerText = parseFloat(e.target.value).toFixed(1) + 'x';
         });
@@ -165,6 +243,9 @@
             document.getElementById('period-display').innerText = `Last ${e.target.value} Years`;
         });
 
+        // ==========================================
+        // Utility Functions
+        // ==========================================
         function showError(message) {
             document.getElementById('error-text').innerText = message;
             errorModal.classList.remove('hidden');
@@ -175,112 +256,170 @@
             }, 4000);
         }
 
-        function processData(targetRaw, compRaw) {
-            let targetStartDate = new Date(targetRaw[0].date);
-            let compStartDate = new Date(compRaw[0].date);
-            let commonStartDate = targetStartDate > compStartDate ? targetStartDate : compStartDate;
-
-            let tFiltered = targetRaw.filter(d => new Date(d.date) >= commonStartDate);
-            let cFiltered = compRaw.filter(d => new Date(d.date) >= commonStartDate);
-
-            if (tFiltered.length === 0 || cFiltered.length === 0) {
-                throw new Error("No overlapping data between the two tickers.");
-            }
-
-            let dates = [];
-            let targetPrices = [];
-            let compPrices = [];
-            let compMap = {};
-            cFiltered.forEach(d => { compMap[d.date] = d.price; });
-
-            let initialTarget = tFiltered[0].price;
-            let initialComp = cFiltered[0].price;
-            let lastValidComp = initialComp;
-
-            tFiltered.forEach(d => {
-                dates.push(d.date);
-                targetPrices.push((d.price / initialTarget) * 1000);
-
-                if (compMap[d.date] !== undefined) {
-                    lastValidComp = compMap[d.date];
-                }
-                compPrices.push((lastValidComp / initialComp) * 1000);
-            });
-
-            return { dates, targetPrices, compPrices };
+        function formatEnglishDate(dateStr) {
+            const date = new Date(dateStr);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
         }
 
+        function formatDollarValue(price) {
+            return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price);
+        }
+
+        function hexToRgba(hex, alpha) {
+            let r = parseInt(hex.slice(1, 3), 16);
+            let g = parseInt(hex.slice(3, 5), 16);
+            let b = parseInt(hex.slice(5, 7), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        // ==========================================
+        // Data Processing (Multi-Ticker)
+        // ==========================================
+        function processMultiData(rawData, tickers) {
+            // Find latest common start date across all tickers
+            let latestStart = new Date(0);
+            tickers.forEach(t => {
+                let start = new Date(rawData[t][0].date);
+                if (start > latestStart) latestStart = start;
+            });
+
+            // Use first ticker's dates as the reference timeline
+            let refTicker = tickers[0];
+            let refFiltered = rawData[refTicker].filter(d => new Date(d.date) >= latestStart);
+
+            if (refFiltered.length === 0) throw new Error("No overlapping data between tickers.");
+
+            let dates = refFiltered.map(d => d.date);
+            let prices = {};
+
+            // Process reference ticker
+            let refInitial = refFiltered[0].price;
+            prices[refTicker] = refFiltered.map(d => (d.price / refInitial) * 1000);
+
+            // Process remaining tickers (align to reference dates)
+            tickers.slice(1).forEach(ticker => {
+                let filtered = rawData[ticker].filter(d => new Date(d.date) >= latestStart);
+                if (filtered.length === 0) throw new Error(`No data for ${ticker} in this period.`);
+
+                let initial = filtered[0].price;
+                let priceMap = {};
+                filtered.forEach(d => { priceMap[d.date] = d.price; });
+
+                let lastValid = initial;
+                prices[ticker] = dates.map(date => {
+                    if (priceMap[date] !== undefined) lastValid = priceMap[date];
+                    return (lastValid / initial) * 1000;
+                });
+            });
+
+            return { dates, prices };
+        }
+
+        // ==========================================
+        // Build Legend
+        // ==========================================
+        function buildLegend() {
+            legendPanel.innerHTML = '';
+            allTickers.forEach(ticker => {
+                let color = tickerColors[ticker];
+                let name = tickerNames[ticker] || ticker;
+                let label = name !== ticker ? `${ticker}` : ticker;
+
+                let item = document.createElement('div');
+                item.className = 'legend-item';
+                item.innerHTML = `
+                    <span class="legend-dot" style="background: ${color}"></span>
+                    <span class="legend-ticker" style="color: ${color}">${label}</span>
+                    <span class="legend-value glow-text" style="color: ${color}" id="val-${ticker}">$1,000</span>
+                `;
+                legendPanel.appendChild(item);
+            });
+        }
+
+        // ==========================================
+        // Fetch Data
+        // ==========================================
         fetchBtn.addEventListener('click', async () => {
-            const target = document.getElementById('input-target').value.toUpperCase().trim();
-            const comp = document.getElementById('input-comp').value.toUpperCase().trim();
+            const targetInput = document.getElementById('input-target').value.toUpperCase().trim();
+            const compInput = document.getElementById('input-comp').value.toUpperCase().trim();
             const period = document.getElementById('input-period').value;
             const periodLabel = `Last ${period} Years`;
 
-            if(!target || !comp) {
-                showError("Please enter both tickers."); return;
+            if (!targetInput || !compInput) {
+                showError("Please enter at least one ticker in each field."); return;
             }
+
+            // Parse comma-separated tickers
+            targetTickers = targetInput.split(',').map(t => t.trim()).filter(t => t);
+            compTickers = compInput.split(',').map(t => t.trim()).filter(t => t);
+            allTickers = [...targetTickers, ...compTickers];
+
+            if (allTickers.length < 2) {
+                showError("Please enter at least 2 tickers total."); return;
+            }
+
+            // Assign colors
+            tickerColors = {};
+            targetTickers.forEach((t, i) => { tickerColors[t] = TARGET_COLORS[i % TARGET_COLORS.length]; });
+            compTickers.forEach((t, i) => { tickerColors[t] = COMP_COLORS[i % COMP_COLORS.length]; });
 
             fetchBtn.classList.add('hidden');
             loadingSpinner.classList.remove('hidden');
 
             try {
-                const response = await fetch(`/api/backtest?target=${target}&comp=${comp}&period=${period}`);
+                const response = await fetch(`/api/backtest?target=${targetInput}&comp=${compInput}&period=${period}`);
                 const data = await response.json();
 
                 if (!response.ok) throw new Error(data.error || "Failed to load data.");
 
-                fullData = processData(data[target], data[comp]);
+                fullData = processMultiData(data, allTickers);
                 totalPoints = fullData.dates.length;
 
-                const targetName = (data.names && data.names[target]) ? data.names[target] : target;
-                const compName = (data.names && data.names[comp]) ? data.names[comp] : comp;
+                // Store names
+                tickerNames = {};
+                allTickers.forEach(t => {
+                    tickerNames[t] = (data.names && data.names[t]) ? data.names[t] : t;
+                });
 
-                // 30% 급등락 이벤트 사전 추출 로직 (ZigZag)
+                // Detect 30% swing events for the primary target
                 let events = [];
+                let primaryPrices = fullData.prices[targetTickers[0]];
                 let state = 'up';
-                let extremePrice = fullData.targetPrices[0];
+                let extremePrice = primaryPrices[0];
                 let extremeDate = fullData.dates[0];
 
-                for(let i=1; i<totalPoints; i++) {
-                    let p = fullData.targetPrices[i];
+                for (let i = 1; i < totalPoints; i++) {
+                    let p = primaryPrices[i];
                     let d = fullData.dates[i];
 
                     if (state === 'up') {
-                        if (p > extremePrice) {
-                            extremePrice = p;
-                            extremeDate = d;
-                        }
+                        if (p > extremePrice) { extremePrice = p; extremeDate = d; }
                         if (p <= extremePrice * 0.70) {
                             events.push({ triggerIndex: i, date: extremeDate, price: extremePrice, type: 'drop', label: '▼ 30% Drop' });
-                            state = 'down';
-                            extremePrice = p;
-                            extremeDate = d;
+                            state = 'down'; extremePrice = p; extremeDate = d;
                         }
                     } else {
-                        if (p < extremePrice) {
-                            extremePrice = p;
-                            extremeDate = d;
-                        }
+                        if (p < extremePrice) { extremePrice = p; extremeDate = d; }
                         if (p >= extremePrice * 1.30) {
                             events.push({ triggerIndex: i, date: extremeDate, price: extremePrice, type: 'surge', label: '▲ 30% Surge' });
-                            state = 'up';
-                            extremePrice = p;
-                            extremeDate = d;
+                            state = 'up'; extremePrice = p; extremeDate = d;
                         }
                     }
                 }
                 fullData.events = events;
 
-                // UI 세팅
-                document.getElementById('chart-title').innerText = `${target} vs ${comp}`;
+                // UI setup
+                let titleTarget = targetTickers.join(', ');
+                let titleComp = compTickers.join(', ');
+                document.getElementById('chart-title').innerText = `${titleTarget} vs ${titleComp}`;
                 document.getElementById('chart-subtitle').innerText = `Growth of $1,000 (${periodLabel})`;
 
-                document.getElementById('label-target').innerText = targetName !== target ? `${target} (${targetName})` : target;
-                document.getElementById('label-comp').innerText = compName !== comp ? `${comp} (${compName})` : comp;
-
+                // Speed calculation
                 const targetFrames = 800 / parseFloat(speedSlider.value);
                 animationStep = Math.max(1, Math.ceil(totalPoints / targetFrames));
 
+                buildLegend();
                 setupScreen.classList.add('hidden');
                 startBtn.classList.remove('hidden');
                 resetBtn.classList.remove('hidden');
@@ -293,6 +432,9 @@
             }
         });
 
+        // ==========================================
+        // Reset
+        // ==========================================
         resetBtn.addEventListener('click', () => {
             clearInterval(animationInterval);
             setupScreen.classList.remove('hidden');
@@ -302,31 +444,66 @@
             resetBtn.classList.add('hidden');
             metricsPanel.classList.add('hidden');
             eventListPanel.innerHTML = "";
+            legendPanel.innerHTML = "";
         });
 
-        function formatEnglishDate(dateStr) {
-            const date = new Date(dateStr);
-            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-            return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
-        }
-
+        // ==========================================
+        // Chart Initialization (Multi-Series)
+        // ==========================================
         function initChart() {
             currentIndex = 0;
             document.getElementById('current-date').innerText = formatEnglishDate(fullData.dates[0]);
-            document.getElementById('target-roi').innerText = "$1,000.00";
-            document.getElementById('target-roi').style.color = '#00ffa6';
-            document.getElementById('target-roi').style.textShadow = '0 0 10px rgba(0, 255, 170, 0.7)';
-            document.getElementById('comp-roi').innerText = "$1,000.00";
             eventListPanel.innerHTML = "";
+
+            // Reset legend values
+            allTickers.forEach(t => {
+                let el = document.getElementById(`val-${t}`);
+                if (el) el.innerText = '$1,000';
+            });
 
             metricsPanel.classList.remove('hidden');
             document.getElementById('metric-cagr').innerText = "0.00%";
             document.getElementById('metric-mdd').innerText = "0.00%";
             document.getElementById('metric-recovery').innerText = "0 days";
 
+            // Build dynamic series
+            let series = allTickers.map((ticker, i) => {
+                let color = tickerColors[ticker];
+                let isTarget = targetTickers.includes(ticker);
+                let isPrimary = (i === 0);
+
+                let s = {
+                    name: ticker,
+                    type: 'line',
+                    data: [],
+                    smooth: true,
+                    symbol: 'none',
+                    lineStyle: { width: isPrimary ? 4 : (isTarget ? 3 : 2), color: color },
+                    z: isPrimary ? 10 : (isTarget ? 5 : 1)
+                };
+
+                // Area gradient only for primary target
+                if (isPrimary) {
+                    s.areaStyle = {
+                        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                            { offset: 0, color: hexToRgba(color, 0.25) },
+                            { offset: 1, color: hexToRgba(color, 0) }
+                        ])
+                    };
+                    s.markPoint = { data: [], animation: false, label: { show: false } };
+                }
+
+                // Dashed lines for comparisons
+                if (!isTarget) {
+                    s.lineStyle.type = 'dashed';
+                }
+
+                return s;
+            });
+
             let option = {
                 animation: false,
-                grid: { top: 20, bottom: 80, left: 15, right: 30, containLabel: true },
+                grid: { top: 15, bottom: 50, left: 10, right: 25, containLabel: true },
                 xAxis: {
                     type: 'category',
                     data: [],
@@ -335,6 +512,7 @@
                         color: '#eeeeee',
                         showMaxLabel: true,
                         fontWeight: 'bold',
+                        fontSize: 10,
                         formatter: function (value) {
                             const date = new Date(value);
                             const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -347,51 +525,27 @@
                     type: 'value',
                     min: 'dataMin',
                     max: 'dataMax',
-                    splitLine: { lineStyle: { color: '#444444', type: 'dashed' } },
+                    splitLine: { lineStyle: { color: '#333333', type: 'dashed' } },
                     axisLabel: {
                         show: true,
                         color: '#eeeeee',
                         fontWeight: 'bold',
+                        fontSize: 10,
                         formatter: function (value) {
                             if (value >= 1000000) return '$' + (Math.floor((value / 1000000) * 10) / 10).toFixed(1) + 'M';
                             if (value >= 1000) return '$' + (Math.floor((value / 1000) * 10) / 10).toFixed(1) + 'k';
-                            return '$' + (Math.floor(value * 100) / 100).toFixed(2);
+                            return '$' + Math.floor(value);
                         }
                     }
                 },
-                series: [
-                    {
-                        name: 'Comparison',
-                        type: 'line',
-                        data: [],
-                        smooth: true,
-                        symbol: 'none',
-                        lineStyle: { width: 3, color: '#aaaaaa' },
-                        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(170, 170, 170, 0.3)' }, { offset: 1, color: 'rgba(170, 170, 170, 0)' }]) }
-                    },
-                    {
-                        name: 'Target',
-                        type: 'line',
-                        data: [],
-                        smooth: true,
-                        symbol: 'none',
-                        lineStyle: { width: 4, color: '#00ffa6' },
-                        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(0, 255, 166, 0.3)' }, { offset: 1, color: 'rgba(0, 255, 166, 0)' }]) },
-                        markPoint: {
-                            data: [],
-                            animation: false,
-                            label: { show: false }
-                        }
-                    }
-                ]
+                series: series
             };
-            myChart.setOption(option);
+            myChart.setOption(option, true); // true = notMerge, clean reset
         }
 
-        function formatDollarValue(price) {
-            return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price);
-        }
-
+        // ==========================================
+        // Animation Update (Multi-Series)
+        // ==========================================
         function updateChart() {
             if (currentIndex >= totalPoints) {
                 currentIndex = totalPoints - 1;
@@ -402,79 +556,87 @@
             }
 
             const currentDates = fullData.dates.slice(0, currentIndex + 1);
-            const currentCompData = fullData.compPrices.slice(0, currentIndex + 1);
-            const currentTargetData = fullData.targetPrices.slice(0, currentIndex + 1);
 
+            // Build series data update
             const currentEvents = fullData.events.filter(e => e.triggerIndex <= currentIndex);
-
             const markPointData = currentEvents.map(e => ({
                 coord: [e.date, e.price],
                 symbol: 'triangle',
                 symbolRotate: e.type === 'drop' ? 180 : 0,
-                symbolSize: 14,
+                symbolSize: 12,
                 itemStyle: { color: e.type === 'drop' ? '#ff4444' : '#00a8ff' }
             }));
 
-            myChart.setOption({
-                xAxis: { data: currentDates },
-                series: [
-                    { data: currentCompData },
-                    { data: currentTargetData, markPoint: { data: markPointData, animation: false, label: { show: false } } }
-                ]
+            let seriesUpdate = allTickers.map((ticker, i) => {
+                let data = fullData.prices[ticker].slice(0, currentIndex + 1);
+                let update = { data: data };
+                if (i === 0) {
+                    update.markPoint = { data: markPointData, animation: false, label: { show: false } };
+                }
+                return update;
             });
 
-            const latestComp = currentCompData[currentCompData.length - 1];
-            const latestTarget = currentTargetData[currentTargetData.length - 1];
+            myChart.setOption({
+                xAxis: { data: currentDates },
+                series: seriesUpdate
+            });
 
-            document.getElementById('comp-roi').innerText = formatDollarValue(latestComp);
-            const targetEl = document.getElementById('target-roi');
-            targetEl.innerText = formatDollarValue(latestTarget);
+            // Update legend values
+            allTickers.forEach(ticker => {
+                let prices = fullData.prices[ticker];
+                let latestPrice = prices[Math.min(currentIndex, prices.length - 1)];
+                let el = document.getElementById(`val-${ticker}`);
+                if (el) {
+                    el.innerText = formatDollarValue(latestPrice);
+                    // Color changes based on gain/loss
+                    let baseColor = tickerColors[ticker];
+                    if (targetTickers.includes(ticker)) {
+                        el.style.color = latestPrice >= 1000 ? baseColor : '#ff4444';
+                    }
+                }
+            });
 
-            targetEl.style.color = latestTarget >= 1000 ? '#00ffa6' : '#ff4444';
-            targetEl.style.textShadow = latestTarget >= 1000 ? '0 0 10px rgba(0, 255, 170, 0.7)' : '0 0 10px rgba(255, 68, 68, 0.7)';
+            // Update date
             document.getElementById('current-date').innerText = formatEnglishDate(currentDates[currentDates.length - 1]);
 
-            const recentEvents = currentEvents.slice(-10);
+            // Update event list
+            const recentEvents = currentEvents.slice(-8);
             eventListPanel.innerHTML = recentEvents.map(e => {
                 const colorCls = e.type === 'drop' ? 'text-[#ff4444]' : 'text-[#00a8ff]';
                 return `<div class="${colorCls} bg-black/60 border border-gray-800 px-1.5 py-0.5 rounded backdrop-blur-sm shadow">${formatEnglishDate(e.date)} : ${e.label}</div>`;
             }).join('');
 
-            // 퀀트 메트릭스 실시간 계산
-            let peak = 0;
-            let mdd = 0;
-            let maxDrawdownDays = 0;
-            let currentDrawdownDays = 0;
+            // Metrics (primary target only)
+            let primaryPrices = fullData.prices[targetTickers[0]];
+            let peak = 0, mdd = 0, maxDrawdownDays = 0, currentDrawdownDays = 0;
 
-            for (let i = 0; i <= currentIndex; i++) {
-                let p = currentTargetData[i];
-                if (p >= peak) {
-                    peak = p;
-                    currentDrawdownDays = 0;
-                } else {
+            for (let i = 0; i <= currentIndex && i < primaryPrices.length; i++) {
+                let p = primaryPrices[i];
+                if (p >= peak) { peak = p; currentDrawdownDays = 0; }
+                else {
                     currentDrawdownDays++;
-                    if (currentDrawdownDays > maxDrawdownDays) {
-                        maxDrawdownDays = currentDrawdownDays;
-                    }
+                    if (currentDrawdownDays > maxDrawdownDays) maxDrawdownDays = currentDrawdownDays;
                 }
                 let dd = (p - peak) / peak;
                 if (dd < mdd) mdd = dd;
             }
 
             const yearsPassed = (currentIndex + 1) / 252;
-            let cagr = 0;
-            if (yearsPassed > 0) {
-                cagr = Math.pow((latestTarget / 1000), (1 / yearsPassed)) - 1;
-            }
+            let latestPrimary = primaryPrices[Math.min(currentIndex, primaryPrices.length - 1)];
+            let cagr = yearsPassed > 0 ? Math.pow((latestPrimary / 1000), (1 / yearsPassed)) - 1 : 0;
 
             document.getElementById('metric-cagr').innerText = (cagr * 100).toFixed(2) + '%';
             document.getElementById('metric-mdd').innerText = (mdd * 100).toFixed(2) + '%';
             document.getElementById('metric-recovery').innerText = maxDrawdownDays + ' days';
 
+            // Advance frame
             if (currentIndex < totalPoints - 1 && currentIndex + animationStep >= totalPoints) currentIndex = totalPoints - 1;
             else currentIndex += animationStep;
         }
 
+        // ==========================================
+        // Start / Replay
+        // ==========================================
         startBtn.addEventListener('click', () => {
             initChart();
             startBtn.classList.add('hidden');
