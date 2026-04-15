@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Short-form Backtest Visualization</title>
+    <meta name="description" content="Compare stock performance with animated backtest visualization. Growth of $1,000 over time.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+    <style>
+        body { font-family: 'Pretendard', sans-serif; background-color: #000000; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; color: #ffffff; }
+        .video-container { width: 100%; max-width: 450px; height: 100%; max-height: 800px; background-color: #111111; display: flex; flex-direction: column; position: relative; box-shadow: 0 0 20px rgba(255,255,255,0.1); }
+        #chart-container { flex-grow: 1; width: 100%; }
+        .glow-text-target { text-shadow: 0 0 10px rgba(0, 255, 170, 0.7); }
+        .glow-text-comp { text-shadow: 0 0 10px rgba(170, 170, 170, 0.7); }
+        input[type=range] { accent-color: #00ffa6; }
+    </style>
+</head>
+<body>
+
+    <div class="video-container">
+
+        <!-- 설정 오버레이 화면 -->
+        <div id="setup-screen" class="absolute inset-0 bg-black/95 z-50 flex flex-col p-8 overflow-y-auto">
+            <h2 class="text-2xl font-bold mb-6 text-center text-[#00ffa6]">Backtest Settings</h2>
+
+            <div class="flex flex-col gap-5">
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1">Target Ticker</label>
+                    <input type="text" id="input-target" value="MSFT" placeholder="e.g., MSFT" class="w-full bg-gray-800 text-white p-3 rounded-lg border border-gray-700 focus:border-[#00ffa6] outline-none uppercase font-bold text-lg text-center">
+                </div>
+
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1">Comparison Ticker</label>
+                    <input type="text" id="input-comp" value="QQQ" placeholder="e.g., QQQ" class="w-full bg-gray-800 text-white p-3 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-lg text-center">
+                </div>
+
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1 flex justify-between">
+                        <span>Period</span>
+                        <span id="period-display" class="text-[#00ffa6] font-bold">Last 20 Years</span>
+                    </label>
+                    <input type="range" id="input-period" min="1" max="40" step="1" value="20" list="period-marks" class="w-full mt-2 cursor-pointer">
+                    <datalist id="period-marks">
+                        <option value="1"></option><option value="5"></option><option value="10"></option>
+                        <option value="15"></option><option value="20"></option><option value="25"></option>
+                        <option value="30"></option><option value="35"></option><option value="40"></option>
+                    </datalist>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>1y</span><span>20y</span><span>40y</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm text-gray-400 mb-1 flex justify-between">
+                        <span>Visualization Speed</span>
+                        <span id="speed-display" class="text-[#00ffa6] font-bold">1.0x</span>
+                    </label>
+                    <input type="range" id="input-speed" min="0.1" max="3.0" step="0.1" value="1.0" list="speed-marks" class="w-full mt-2 cursor-pointer">
+                    <datalist id="speed-marks">
+                        <option value="0.1"></option>
+                        <option value="1.0"></option>
+                        <option value="2.0"></option>
+                        <option value="3.0"></option>
+                    </datalist>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>0.1x</span><span>1x</span><span>2x</span><span>3x</span>
+                    </div>
+                </div>
+
+                <button id="fetch-btn" class="mt-4 bg-[#00ffa6] text-black font-bold py-4 rounded-lg shadow-lg hover:bg-green-400 transition w-full text-lg">
+                    Fetch & Prepare Data
+                </button>
+            </div>
+
+            <div id="loading-spinner" class="hidden mt-6 flex flex-col items-center text-center">
+                <div class="w-8 h-8 border-4 border-[#00ffa6] border-t-transparent rounded-full animate-spin"></div>
+                <p id="loading-text" class="text-sm text-[#00ffa6] mt-3 animate-pulse">Checking DB... <br>(First download may take a moment)</p>
+            </div>
+        </div>
+
+        <!-- 에러 모달 -->
+        <div id="error-modal" class="absolute top-10 left-4 right-4 bg-red-600 text-white p-4 rounded-lg shadow-2xl z-[60] hidden transform transition-all duration-300 translate-y-[-20px] opacity-0">
+            <p id="error-text" class="text-sm font-bold text-center"></p>
+        </div>
+
+        <!-- 메인 시각화 화면 -->
+        <div class="p-6 text-center z-10 pt-10">
+            <h1 id="chart-title" class="text-white text-xl font-bold mb-1 px-2 truncate">Target vs Comp</h1>
+            <p id="chart-subtitle" class="text-gray-400 text-sm">Growth of $1,000 (Period)</p>
+        </div>
+
+        <div class="flex justify-between px-6 mb-4 z-10 gap-4">
+            <div class="flex flex-col flex-1 min-w-0">
+                <span id="label-target" class="text-[#00ffa6] text-[11px] font-bold truncate">Target</span>
+                <span id="target-roi" class="text-white text-3xl font-black glow-text-target truncate">$1,000.00</span>
+            </div>
+            <div class="flex flex-col flex-1 text-right min-w-0">
+                <span id="label-comp" class="text-gray-400 text-[11px] font-bold truncate">Comparison</span>
+                <span id="comp-roi" class="text-gray-300 text-3xl font-black glow-text-comp truncate">$1,000.00</span>
+            </div>
+        </div>
+
+        <!-- Event List Panel -->
+        <div id="event-list" class="absolute top-44 left-20 z-10 flex flex-col gap-0.5 text-[9px] font-bold tracking-wider pointer-events-none">
+        </div>
+
+        <div id="chart-container"></div>
+
+        <!-- Metrics Panel (MDD, CAGR, Recovery) -->
+        <div id="metrics-panel" class="absolute bottom-32 right-6 flex flex-col text-right z-10 p-3 bg-black/60 rounded border border-gray-800 shadow-xl backdrop-blur-md hidden">
+            <div class="text-gray-400 text-[10px] font-bold mb-2 uppercase tracking-widest text-center">Target Metrics</div>
+            <div class="flex justify-between gap-6 text-xs mb-1">
+                <span class="text-gray-400">CAGR</span>
+                <span id="metric-cagr" class="text-[#00ffa6] font-bold">0.00%</span>
+            </div>
+            <div class="flex justify-between gap-6 text-xs mb-1">
+                <span class="text-gray-400">MDD</span>
+                <span id="metric-mdd" class="text-[#ff4444] font-bold">0.00%</span>
+            </div>
+            <div class="flex justify-between gap-6 text-xs">
+                <span class="text-gray-400">Recovery</span>
+                <span id="metric-recovery" class="text-white font-bold">0 days</span>
+            </div>
+        </div>
+
+        <div class="absolute bottom-6 left-0 w-full flex justify-between px-6 z-20">
+            <button id="reset-btn" class="bg-gray-800 text-white font-bold py-3 px-6 rounded-full hover:bg-gray-700 transition shadow-lg text-sm hidden">⚙️ Settings</button>
+            <button id="start-btn" class="bg-white text-black font-bold py-3 px-6 rounded-full shadow-lg hover:bg-gray-200 transition transform hover:scale-105 flex-1 ml-2 hidden">▶ Start Record</button>
+        </div>
+
+        <!-- 날짜 표시 -->
+        <div class="absolute bottom-8 left-0 w-full text-center z-10">
+            <span id="current-date" class="text-gray-400 font-bold tracking-wider text-sm bg-black/50 px-4 py-1 rounded-full">-</span>
+        </div>
+    </div>
+
+    <script>
+        let fullData = null;
+        let totalPoints = 0;
+        let currentIndex = 0;
+        let animationInterval;
+        let animationStep = 1;
+
+        const setupScreen = document.getElementById('setup-screen');
+        const fetchBtn = document.getElementById('fetch-btn');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const errorModal = document.getElementById('error-modal');
+        const startBtn = document.getElementById('start-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const speedSlider = document.getElementById('input-speed');
+        const periodSlider = document.getElementById('input-period');
+        const metricsPanel = document.getElementById('metrics-panel');
+        const eventListPanel = document.getElementById('event-list');
+
+        const chartDom = document.getElementById('chart-container');
+        const myChart = echarts.init(chartDom);
+
+        speedSlider.addEventListener('input', (e) => {
+            document.getElementById('speed-display').innerText = parseFloat(e.target.value).toFixed(1) + 'x';
+        });
+
+        periodSlider.addEventListener('input', (e) => {
+            document.getElementById('period-display').innerText = `Last ${e.target.value} Years`;
+        });
+
+        function showError(message) {
+            document.getElementById('error-text').innerText = message;
+            errorModal.classList.remove('hidden');
+            setTimeout(() => errorModal.classList.remove('translate-y-[-20px]', 'opacity-0'), 10);
+            setTimeout(() => {
+                errorModal.classList.add('translate-y-[-20px]', 'opacity-0');
+                setTimeout(() => errorModal.classList.add('hidden'), 300);
+            }, 4000);
+        }
+
+        function processData(targetRaw, compRaw) {
+            let targetStartDate = new Date(targetRaw[0].date);
+            let compStartDate = new Date(compRaw[0].date);
+            let commonStartDate = targetStartDate > compStartDate ? targetStartDate : compStartDate;
+
+            let tFiltered = targetRaw.filter(d => new Date(d.date) >= commonStartDate);
+            let cFiltered = compRaw.filter(d => new Date(d.date) >= commonStartDate);
+
+            if (tFiltered.length === 0 || cFiltered.length === 0) {
+                throw new Error("No overlapping data between the two tickers.");
+            }
+
+            let dates = [];
+            let targetPrices = [];
+            let compPrices = [];
+            let compMap = {};
+            cFiltered.forEach(d => { compMap[d.date] = d.price; });
+
+            let initialTarget = tFiltered[0].price;
+            let initialComp = cFiltered[0].price;
+            let lastValidComp = initialComp;
+
+            tFiltered.forEach(d => {
+                dates.push(d.date);
+                targetPrices.push((d.price / initialTarget) * 1000);
+
+                if (compMap[d.date] !== undefined) {
+                    lastValidComp = compMap[d.date];
+                }
+                compPrices.push((lastValidComp / initialComp) * 1000);
+            });
+
+            return { dates, targetPrices, compPrices };
+        }
+
+        fetchBtn.addEventListener('click', async () => {
+            const target = document.getElementById('input-target').value.toUpperCase().trim();
+            const comp = document.getElementById('input-comp').value.toUpperCase().trim();
+            const period = document.getElementById('input-period').value;
+            const periodLabel = `Last ${period} Years`;
+
+            if(!target || !comp) {
+                showError("Please enter both tickers."); return;
+            }
+
+            fetchBtn.classList.add('hidden');
+            loadingSpinner.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`/api/backtest?target=${target}&comp=${comp}&period=${period}`);
+                const data = await response.json();
+
+                if (!response.ok) throw new Error(data.error || "Failed to load data.");
+
+                fullData = processData(data[target], data[comp]);
+                totalPoints = fullData.dates.length;
+
+                const targetName = (data.names && data.names[target]) ? data.names[target] : target;
+                const compName = (data.names && data.names[comp]) ? data.names[comp] : comp;
+
+                // 30% 급등락 이벤트 사전 추출 로직 (ZigZag)
+                let events = [];
+                let state = 'up';
+                let extremePrice = fullData.targetPrices[0];
+                let extremeDate = fullData.dates[0];
+
+                for(let i=1; i<totalPoints; i++) {
+                    let p = fullData.targetPrices[i];
+                    let d = fullData.dates[i];
+
+                    if (state === 'up') {
+                        if (p > extremePrice) {
+                            extremePrice = p;
+                            extremeDate = d;
+                        }
+                        if (p <= extremePrice * 0.70) {
+                            events.push({ triggerIndex: i, date: extremeDate, price: extremePrice, type: 'drop', label: '▼ 30% Drop' });
+                            state = 'down';
+                            extremePrice = p;
+                            extremeDate = d;
+                        }
+                    } else {
+                        if (p < extremePrice) {
+                            extremePrice = p;
+                            extremeDate = d;
+                        }
+                        if (p >= extremePrice * 1.30) {
+                            events.push({ triggerIndex: i, date: extremeDate, price: extremePrice, type: 'surge', label: '▲ 30% Surge' });
+                            state = 'up';
+                            extremePrice = p;
+                            extremeDate = d;
+                        }
+                    }
+                }
+                fullData.events = events;
+
+                // UI 세팅
+                document.getElementById('chart-title').innerText = `${target} vs ${comp}`;
+                document.getElementById('chart-subtitle').innerText = `Growth of $1,000 (${periodLabel})`;
+
+                document.getElementById('label-target').innerText = targetName !== target ? `${target} (${targetName})` : target;
+                document.getElementById('label-comp').innerText = compName !== comp ? `${comp} (${compName})` : comp;
+
+                const targetFrames = 800 / parseFloat(speedSlider.value);
+                animationStep = Math.max(1, Math.ceil(totalPoints / targetFrames));
+
+                setupScreen.classList.add('hidden');
+                startBtn.classList.remove('hidden');
+                resetBtn.classList.remove('hidden');
+                initChart();
+
+            } catch (error) {
+                showError(error.message);
+                fetchBtn.classList.remove('hidden');
+                loadingSpinner.classList.add('hidden');
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            clearInterval(animationInterval);
+            setupScreen.classList.remove('hidden');
+            fetchBtn.classList.remove('hidden');
+            loadingSpinner.classList.add('hidden');
+            startBtn.classList.add('hidden');
+            resetBtn.classList.add('hidden');
+            metricsPanel.classList.add('hidden');
+            eventListPanel.innerHTML = "";
+        });
+
+        function formatEnglishDate(dateStr) {
+            const date = new Date(dateStr);
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+        }
+
+        function initChart() {
+            currentIndex = 0;
+            document.getElementById('current-date').innerText = formatEnglishDate(fullData.dates[0]);
+            document.getElementById('target-roi').innerText = "$1,000.00";
+            document.getElementById('target-roi').style.color = '#00ffa6';
+            document.getElementById('target-roi').style.textShadow = '0 0 10px rgba(0, 255, 170, 0.7)';
+            document.getElementById('comp-roi').innerText = "$1,000.00";
+            eventListPanel.innerHTML = "";
+
+            metricsPanel.classList.remove('hidden');
+            document.getElementById('metric-cagr').innerText = "0.00%";
+            document.getElementById('metric-mdd').innerText = "0.00%";
+            document.getElementById('metric-recovery').innerText = "0 days";
+
+            let option = {
+                animation: false,
+                grid: { top: 20, bottom: 80, left: 15, right: 30, containLabel: true },
+                xAxis: {
+                    type: 'category',
+                    data: [],
+                    axisLine: { lineStyle: { color: '#666666' } },
+                    axisLabel: {
+                        color: '#eeeeee',
+                        showMaxLabel: true,
+                        fontWeight: 'bold',
+                        formatter: function (value) {
+                            const date = new Date(value);
+                            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                            return `${months[date.getMonth()]} '${date.getFullYear().toString().slice(-2)}`;
+                        }
+                    },
+                    axisTick: { show: false }
+                },
+                yAxis: {
+                    type: 'value',
+                    min: 'dataMin',
+                    max: 'dataMax',
+                    splitLine: { lineStyle: { color: '#444444', type: 'dashed' } },
+                    axisLabel: {
+                        show: true,
+                        color: '#eeeeee',
+                        fontWeight: 'bold',
+                        formatter: function (value) {
+                            if (value >= 1000000) return '$' + (Math.floor((value / 1000000) * 10) / 10).toFixed(1) + 'M';
+                            if (value >= 1000) return '$' + (Math.floor((value / 1000) * 10) / 10).toFixed(1) + 'k';
+                            return '$' + (Math.floor(value * 100) / 100).toFixed(2);
+                        }
+                    }
+                },
+                series: [
+                    {
+                        name: 'Comparison',
+                        type: 'line',
+                        data: [],
+                        smooth: true,
+                        symbol: 'none',
+                        lineStyle: { width: 3, color: '#aaaaaa' },
+                        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(170, 170, 170, 0.3)' }, { offset: 1, color: 'rgba(170, 170, 170, 0)' }]) }
+                    },
+                    {
+                        name: 'Target',
+                        type: 'line',
+                        data: [],
+                        smooth: true,
+                        symbol: 'none',
+                        lineStyle: { width: 4, color: '#00ffa6' },
+                        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(0, 255, 166, 0.3)' }, { offset: 1, color: 'rgba(0, 255, 166, 0)' }]) },
+                        markPoint: {
+                            data: [],
+                            animation: false,
+                            label: { show: false }
+                        }
+                    }
+                ]
+            };
+            myChart.setOption(option);
+        }
+
+        function formatDollarValue(price) {
+            return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price);
+        }
+
+        function updateChart() {
+            if (currentIndex >= totalPoints) {
+                currentIndex = totalPoints - 1;
+                clearInterval(animationInterval);
+                startBtn.innerText = "↻ Replay";
+                startBtn.classList.remove('hidden');
+                resetBtn.classList.remove('hidden');
+            }
+
+            const currentDates = fullData.dates.slice(0, currentIndex + 1);
+            const currentCompData = fullData.compPrices.slice(0, currentIndex + 1);
+            const currentTargetData = fullData.targetPrices.slice(0, currentIndex + 1);
+
+            const currentEvents = fullData.events.filter(e => e.triggerIndex <= currentIndex);
+
+            const markPointData = currentEvents.map(e => ({
+                coord: [e.date, e.price],
+                symbol: 'triangle',
+                symbolRotate: e.type === 'drop' ? 180 : 0,
+                symbolSize: 14,
+                itemStyle: { color: e.type === 'drop' ? '#ff4444' : '#00a8ff' }
+            }));
+
+            myChart.setOption({
+                xAxis: { data: currentDates },
+                series: [
+                    { data: currentCompData },
+                    { data: currentTargetData, markPoint: { data: markPointData, animation: false, label: { show: false } } }
+                ]
+            });
+
+            const latestComp = currentCompData[currentCompData.length - 1];
+            const latestTarget = currentTargetData[currentTargetData.length - 1];
+
+            document.getElementById('comp-roi').innerText = formatDollarValue(latestComp);
+            const targetEl = document.getElementById('target-roi');
+            targetEl.innerText = formatDollarValue(latestTarget);
+
+            targetEl.style.color = latestTarget >= 1000 ? '#00ffa6' : '#ff4444';
+            targetEl.style.textShadow = latestTarget >= 1000 ? '0 0 10px rgba(0, 255, 170, 0.7)' : '0 0 10px rgba(255, 68, 68, 0.7)';
+            document.getElementById('current-date').innerText = formatEnglishDate(currentDates[currentDates.length - 1]);
+
+            const recentEvents = currentEvents.slice(-10);
+            eventListPanel.innerHTML = recentEvents.map(e => {
+                const colorCls = e.type === 'drop' ? 'text-[#ff4444]' : 'text-[#00a8ff]';
+                return `<div class="${colorCls} bg-black/60 border border-gray-800 px-1.5 py-0.5 rounded backdrop-blur-sm shadow">${formatEnglishDate(e.date)} : ${e.label}</div>`;
+            }).join('');
+
+            // 퀀트 메트릭스 실시간 계산
+            let peak = 0;
+            let mdd = 0;
+            let maxDrawdownDays = 0;
+            let currentDrawdownDays = 0;
+
+            for (let i = 0; i <= currentIndex; i++) {
+                let p = currentTargetData[i];
+                if (p >= peak) {
+                    peak = p;
+                    currentDrawdownDays = 0;
+                } else {
+                    currentDrawdownDays++;
+                    if (currentDrawdownDays > maxDrawdownDays) {
+                        maxDrawdownDays = currentDrawdownDays;
+                    }
+                }
+                let dd = (p - peak) / peak;
+                if (dd < mdd) mdd = dd;
+            }
+
+            const yearsPassed = (currentIndex + 1) / 252;
+            let cagr = 0;
+            if (yearsPassed > 0) {
+                cagr = Math.pow((latestTarget / 1000), (1 / yearsPassed)) - 1;
+            }
+
+            document.getElementById('metric-cagr').innerText = (cagr * 100).toFixed(2) + '%';
+            document.getElementById('metric-mdd').innerText = (mdd * 100).toFixed(2) + '%';
+            document.getElementById('metric-recovery').innerText = maxDrawdownDays + ' days';
+
+            if (currentIndex < totalPoints - 1 && currentIndex + animationStep >= totalPoints) currentIndex = totalPoints - 1;
+            else currentIndex += animationStep;
+        }
+
+        startBtn.addEventListener('click', () => {
+            initChart();
+            startBtn.classList.add('hidden');
+            resetBtn.classList.add('hidden');
+            animationInterval = setInterval(updateChart, 50);
+        });
+
+        window.addEventListener('resize', () => myChart.resize());
+    </script>
+</body>
+</html>
