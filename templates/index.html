@@ -120,7 +120,7 @@
                 <label class="block text-xs text-gray-400 mb-1">Investment Amount ($)</label>
                 <div class="flex items-center bg-gray-800 rounded-lg border border-gray-700 focus-within:border-[#00ffa6] overflow-hidden">
                     <span class="text-gray-500 font-bold pl-3 text-sm">$</span>
-                    <input type="text" id="input-amount" value="1000" class="flex-1 bg-transparent text-white p-2.5 outline-none font-bold text-sm text-center" placeholder="e.g., 1000 or Starbucks Latte(6.45)">
+                    <input type="text" id="input-amount" value="☕ Starbucks Latte(6.45)" class="flex-1 bg-transparent text-white p-2.5 outline-none font-bold text-sm text-center" placeholder="e.g., 1000 or Starbucks Latte(6.45)">
                     <div class="border-l border-gray-700 pl-3 pr-3 py-2 h-full flex self-stretch items-center bg-black/40">
                         <div class="div-toggle" id="div-toggle" title="Show dividend income">
                             <span class="div-toggle-label uppercase tracking-widest mr-1">DIV</span>
@@ -134,13 +134,13 @@
             <div>
                 <label class="block text-xs text-gray-400 mb-1">Investment Strategy</label>
                 <div class="strat-group" id="strat-group">
-                    <button class="strat-btn active" data-strat="lump">Once</button>
-                    <button class="strat-btn" data-strat="daily">Daily</button>
+                    <button class="strat-btn" data-strat="lump">Once</button>
+                    <button class="strat-btn active" data-strat="daily">Daily</button>
                     <button class="strat-btn" data-strat="weekly">Weekly</button>
                     <button class="strat-btn" data-strat="monthly">Monthly</button>
                     <button class="strat-btn" data-strat="yearly">Yearly</button>
                 </div>
-                <p id="strat-desc" class="text-[10px] text-gray-500 mt-1 text-center">Invest the full amount once at the start</p>
+                <p id="strat-desc" class="text-[10px] text-gray-500 mt-1 text-center">Invest every single day</p>
             </div>
 
             <!-- Period -->
@@ -245,7 +245,7 @@ let targetTickers = [], compTickers = [], allTickers = [];
 let tickerColors = {}, tickerNames = {};
 let totalPoints = 0, currentIndex = 0;
 let animationInterval, animationStep = 1;
-let investStrategy = 'lump';
+let investStrategy = 'daily';
 let investAmount = 1000;
 let showDividends = false;
 
@@ -304,7 +304,7 @@ divToggle.addEventListener('click', () => {
 // ============================================================
 // Strategy selector
 // ============================================================
-const STRAT_DEFAULTS = { lump: 1000, daily: 1, weekly: 5, monthly: 100, yearly: 1000 };
+const STRAT_DEFAULTS = { lump: 1000, daily: '☕ Starbucks Latte(6.45)', weekly: '🍕🍺 Friday Night Pizza & Beer(30)', monthly: '🛵📦 Delivery App Addict(300)', yearly: '📱✨ New Phone Upgrade(1500)' };
 
 document.querySelectorAll('.strat-btn').forEach(btn => {
     btn.addEventListener('click', () => {
