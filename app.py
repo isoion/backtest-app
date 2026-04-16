@@ -4,19 +4,35 @@ import yfinance as yf
 from datetime import datetime, timedelta
 import pandas as pd
 import os
+import shutil
+import gzip
 
 app = Flask(__name__)
 
-# Render 환경에서는 /tmp에 DB 저장 (앱 디렉토리는 읽기 전용일 수 있음)
+# Render 환경에서도 앱 디렉토리의 압축된 DB를 시드로 사용합니다.
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+SEED_GZ = os.path.join(APP_DIR, "stock_data.db.gz")
+
 if os.environ.get('RENDER'):
     DB_NAME = "/tmp/stock_data.db"
 else:
-    DB_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stock_data.db")
+    DB_NAME = os.path.join(APP_DIR, "stock_data.db")
 
 # ==========================================
 # 1. 데이터베이스(SQLite) 초기화 설정
 # ==========================================
 def init_db():
+    # Render 환경: 압축된 시드 DB를 /tmp로 해제 (최초 1회)
+    if os.environ.get('RENDER') and os.path.exists(SEED_GZ) and not os.path.exists(DB_NAME):
+        print(f"[INIT] 시드 DB 압축 해제 중: {SEED_GZ} -> {DB_NAME}")
+        try:
+            with gzip.open(SEED_GZ, 'rb') as f_in:
+                with open(DB_NAME, 'wb') as f_out:
+                    shutil.copyfileobj(f_in, f_out)
+            print(f"[INIT] 완료! ({os.path.getsize(DB_NAME) / 1024 / 1024:.1f}MB)")
+        except Exception as e:
+            print(f"[INIT] 압축 해제 실패: {e}")
+
     conn = sqlite3.connect(DB_NAME)
     c = conn.cursor()
     # 가격 데이터를 저장할 테이블 (종목, 날짜, 종가)
