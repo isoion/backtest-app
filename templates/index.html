@@ -68,13 +68,13 @@
         /* Metrics bar */
         .metrics-bar {
             display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
-            gap: 3px 6px; padding: 3px 10px; background: rgba(0,0,0,0.5);
-            flex-shrink: 0; margin-top: 2px;
+            gap: 2px 5px; padding: 2px 8px; background: rgba(0,0,0,0.5);
+            flex-shrink: 0; margin-top: 4px;
         }
         .metrics-bar .metric { display: flex; align-items: center; gap: 2px; }
-        .metrics-bar .m-label { font-size: 8px; color: #555; font-weight: 700; text-transform: uppercase; }
-        .metrics-bar .m-value { font-size: 10px; font-weight: 900; }
-        .metrics-bar .m-div { color: #333; font-size: 9px; }
+        .metrics-bar .m-label { font-size: 9px; color: #888; font-weight: 700; text-transform: uppercase; }
+        .metrics-bar .m-value { font-size: 11px; font-weight: 900; }
+        .metrics-bar .m-div { color: #444; font-size: 10px; }
 
         /* Strategy buttons */
         .strat-group { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
@@ -195,7 +195,7 @@
     <!-- Title -->
     <div class="px-4 pt-4 pb-0.5 text-center flex-shrink-0">
         <h1 id="chart-title" class="text-white text-xl font-black mb-0.5 px-2 truncate">NVDA vs SPY</h1>
-        <p id="chart-subtitle" class="text-gray-500 text-[11px]">$1,000 Invested · 20 Years</p>
+        <p id="chart-subtitle" class="text-gray-400 text-sm font-semibold tracking-wide">$1,000 Invested · 20 Years</p>
         <p class="text-[9px] text-gray-600 tracking-[0.25em] mt-0.5" style="font-weight:600">COREANO AI</p>
     </div>
 
@@ -211,8 +211,8 @@
     </div>
 
     <!-- Date -->
-    <div class="text-center py-0.5 flex-shrink-0">
-        <span id="current-date" class="text-gray-500 font-bold tracking-wider text-[11px]">-</span>
+    <div class="text-center w-full leading-none mt-1">
+        <span id="current-date" class="text-gray-400 font-bold tracking-wider text-[12px]">-</span>
     </div>
 
     <!-- Metrics bar (IN FLOW, below chart — no overlap with X-axis) -->
@@ -245,6 +245,8 @@ let fullData = null;
 let targetTickers = [], compTickers = [], allTickers = [];
 let tickerColors = {}, tickerNames = {};
 let totalPoints = 0, currentIndex = 0;
+let currentFloatIndex = 0, lastFrameTime = 0, animationRAF = null;
+let seriesCache = {}, divSeriesCache = {};
 let animationInterval, animationStep = 1;
 let tickMs = 54; // dynamic: will be recalculated per speed/data
 let investStrategy = 'daily';
@@ -545,22 +547,22 @@ fetchBtn.addEventListener('click', async () => {
 
         // Events (primary target) — show actual % change
         let events = [], primaryP = fullData.prices[targetTickers[0]];
-        let st = 'up', ep = primaryP[0], ed = fullData.dates[0];
+        let st = 'up', ep = primaryP[0], ed = fullData.dates[0], eIdx = 0;
         for (let i = 1; i < totalPoints; i++) {
             const p = primaryP[i], d = fullData.dates[i];
             if (st === 'up') {
-                if (p > ep) { ep = p; ed = d; }
+                if (p > ep) { ep = p; ed = d; eIdx = i; }
                 if (p <= ep * 0.70) {
                     const pct = Math.round(((p - ep) / ep) * 100);
-                    events.push({triggerIndex:i,date:ed,price:ep,type:'drop',label:`▼ ${Math.abs(pct)}% Drop`});
-                    st='down'; ep=p; ed=d;
+                    events.push({triggerIndex:i, eventIdx:eIdx, date:ed, price:ep, type:'drop', label:`▼ ${Math.abs(pct)}% Drop`});
+                    st='down'; ep=p; ed=d; eIdx=i;
                 }
             } else {
-                if (p < ep) { ep = p; ed = d; }
+                if (p < ep) { ep = p; ed = d; eIdx = i; }
                 if (p >= ep * 1.30) {
                     const pct = Math.round(((p - ep) / ep) * 100);
-                    events.push({triggerIndex:i,date:ed,price:ep,type:'surge',label:`▲ ${pct}% Surge`});
-                    st='up'; ep=p; ed=d;
+                    events.push({triggerIndex:i, eventIdx:eIdx, date:ed, price:ep, type:'surge', label:`▲ ${pct}% Surge`});
+                    st='up'; ep=p; ed=d; eIdx=i;
                 }
             }
         }
@@ -630,7 +632,7 @@ function buildLegend() {
 // Reset
 // ============================================================
 resetBtn.addEventListener('click', () => {
-    clearInterval(animationInterval);
+    cancelAnimationFrame(animationRAF);
     setupScreen.classList.remove('hidden');
     fetchBtn.classList.remove('hidden');
     loadingSpinner.classList.add('hidden');
@@ -647,6 +649,11 @@ resetBtn.addEventListener('click', () => {
 // ============================================================
 function initChart() {
     currentIndex = 0;
+    currentFloatIndex = 0;
+    allTickers.forEach(t => {
+        seriesCache[t] = [];
+        divSeriesCache[t] = [];
+    });
     document.getElementById('current-date').innerText = fmtDate(fullData.dates[0]);
     eventListPanel.innerHTML = '';
 
@@ -688,8 +695,10 @@ function initChart() {
         if (isP) {
             s.areaStyle = { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:hexRgba(color,0.25)},{offset:1,color:hexRgba(color,0)}]) };
             s.markPoint = { data: [], animation: false, label: { show: false } };
+            s.animation = false;
         } else if (isT) {
             s.areaStyle = { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:hexRgba(color,0.1)},{offset:1,color:hexRgba(color,0)}]) };
+            s.animation = false;
         }
         series.push(s);
 
@@ -699,21 +708,27 @@ function initChart() {
                 lineStyle: { width: 1, color: color, type: 'solid', opacity: 0.7, shadowBlur: 3, shadowColor: color },
                 endLabel: { show: false },
                 labelLayout: { moveOverlap: 'shiftY' },
-                z: isP ? 9 : 4
+                z: isP ? 9 : 4,
+                animation: false
             });
         }
     });
 
     myChart.setOption({
         animation: true,
-        animationDurationUpdate: tickMs,
-        animationEasingUpdate: 'linear',
+        animationDurationUpdate: 200,
+        animationEasingUpdate: 'cubicOut',
         grid: { top: 8, bottom: 44, left: 6, right: 10, containLabel: true },
         xAxis: {
-            type: 'category', data: [],
-            axisLine: { show: false },
+            type: 'value', min: 0,
+            splitLine: { show: false },
+            axisLine: { show: true, onZero: true, lineStyle: { color: '#333' } },
             axisLabel: { color: '#999', margin: 14, showMaxLabel: true, fontWeight: 'bold', fontSize: 9,
-                formatter: v => { return new Date(v).getFullYear().toString(); }
+                formatter: v => { 
+                    let idx = Math.floor(v);
+                    if (idx < 0 || idx >= fullData.dates.length) return '';
+                    return new Date(fullData.dates[idx]).getFullYear().toString(); 
+                }
             },
             axisTick: { show: false }
         },
@@ -731,10 +746,21 @@ function initChart() {
 // ============================================================
 // Animation
 // ============================================================
-function updateChart() {
-    if (currentIndex >= totalPoints) {
-        currentIndex = totalPoints - 1;
-        clearInterval(animationInterval);
+function updateChart(now) {
+    animationRAF = requestAnimationFrame(updateChart);
+
+    if (!lastFrameTime) lastFrameTime = now;
+    let dt = now - lastFrameTime;
+    lastFrameTime = now;
+    if (dt > 100) dt = 16; 
+
+    const speed = parseFloat(speedSlider.value);
+    const pointsPerSec = (totalPoints / 55) * (speed / 3.0);
+    currentFloatIndex += pointsPerSec * (dt / 1000);
+
+    if (currentFloatIndex >= totalPoints - 1) {
+        currentFloatIndex = totalPoints - 1;
+        cancelAnimationFrame(animationRAF);
         // 3-second delay before showing buttons (clean ending for recordings)
         setTimeout(() => {
             startBtn.innerText = '▶ Start';
@@ -743,31 +769,55 @@ function updateChart() {
         }, 3000);
     }
 
+    currentIndex = Math.floor(currentFloatIndex);
+    let fraction = currentFloatIndex - currentIndex;
+
     // Dynamic X-axis lookahead buffer (keeps line tip hovering at ~80% width)
-    let lookAhead = Math.max(15, Math.floor(currentIndex * 0.25));
-    let xLimit = Math.min(fullData.dates.length, currentIndex + lookAhead + 1);
-    const curDates = fullData.dates.slice(0, xLimit);
+    let lookAhead = Math.max(15, currentFloatIndex * 0.25);
+    let xLimit = Math.min(totalPoints - 1, currentFloatIndex + lookAhead);
     const curEvents = fullData.events.filter(e => e.triggerIndex <= currentIndex);
 
     const mp = curEvents.map(e => ({
-        coord: [e.date, e.price], symbol: 'triangle',
+        coord: [e.eventIdx, e.price], symbol: 'arrow',
         symbolRotate: e.type === 'drop' ? 180 : 0, symbolSize: 10,
+        symbolOffset: e.type === 'drop' ? [0, '-50%'] : [0, '50%'],
         itemStyle: { color: e.type === 'drop' ? '#ff4444' : '#00a8ff' }
     }));
 
+    allTickers.forEach(t => {
+        while (seriesCache[t].length <= currentIndex) {
+            let j = seriesCache[t].length;
+            seriesCache[t].push([j, fullData.prices[t][j]]);
+            if (showDividends) divSeriesCache[t].push([j, fullData.divPrices[t][j]]);
+        }
+    });
+
     const su = [];
     allTickers.forEach((t, i) => {
-        const d = fullData.prices[t].slice(0, currentIndex + 1);
+        let d = seriesCache[t].slice(0);
+        
+        if (fraction > 0 && currentIndex + 1 < totalPoints) {
+            let p0 = fullData.prices[t][currentIndex];
+            let p1 = fullData.prices[t][currentIndex + 1];
+            d.push([currentFloatIndex, p0 + (p1 - p0) * fraction]);
+        }
+        
         const u = { data: d };
         if (i === 0) u.markPoint = { data: mp, animation: false, label: { show: false } };
         su.push(u);
 
         if (showDividends) {
-            su.push({ data: fullData.divPrices[t].slice(0, currentIndex + 1) });
+            let dd = divSeriesCache[t].slice(0);
+            if (fraction > 0 && currentIndex + 1 < totalPoints) {
+                let dp0 = fullData.divPrices[t][currentIndex];
+                let dp1 = fullData.divPrices[t][currentIndex + 1];
+                dd.push([currentFloatIndex, dp0 + (dp1 - dp0) * fraction]);
+            }
+            su.push({ data: dd });
         }
     });
 
-    myChart.setOption({ xAxis: { data: curDates }, series: su });
+    myChart.setOption({ xAxis: { max: xLimit }, series: su });
 
     // Right-side Leaderboard
     const lb = document.getElementById('right-leaderboard');
@@ -795,7 +845,7 @@ function updateChart() {
             const window = sourceArr.slice(startIdx, currentIndex + 1);
             const avgV = window.reduce((a, b) => a + b, 0) / window.length;
 
-            let coords = myChart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [fullData.dates[currentIndex], avgV]);
+            let coords = myChart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [currentFloatIndex, avgV]);
             if (!coords) return;
 
             let x = coords[0];
@@ -846,7 +896,7 @@ function updateChart() {
         }
     });
 
-    document.getElementById('current-date').innerText = fmtDate(curDates[curDates.length - 1]);
+    document.getElementById('current-date').innerText = fmtDate(fullData.dates[currentIndex]);
 
     // Events
     eventListPanel.innerHTML = curEvents.slice(-6).map(e => {
@@ -885,10 +935,6 @@ function updateChart() {
     if (investStrategy !== 'lump') {
         document.getElementById('metric-invested').innerText = fmtShort(latestInv);
     }
-
-    // Advance
-    if (currentIndex < totalPoints - 1 && currentIndex + animationStep >= totalPoints) currentIndex = totalPoints - 1;
-    else currentIndex += animationStep;
 }
 
 // ============================================================
@@ -898,7 +944,8 @@ startBtn.addEventListener('click', () => {
     initChart();
     startBtn.classList.add('hidden');
     resetBtn.classList.add('hidden');
-    animationInterval = setInterval(updateChart, tickMs);
+    lastFrameTime = performance.now();
+    animationRAF = requestAnimationFrame(updateChart);
 });
 
 window.addEventListener('resize', () => myChart.resize());
