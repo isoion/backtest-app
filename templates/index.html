@@ -26,7 +26,9 @@
         .video-container {
             width: 100%; max-width: 450px;
             height: 100vh; height: 100dvh;
-            background-color: #111111;
+            background-color: #000000;
+            padding-top: 8vh;
+            padding-bottom: 15vh;
             display: flex; flex-direction: column;
             position: relative;
             box-shadow: 0 0 20px rgba(255,255,255,0.1);
@@ -157,14 +159,14 @@
             <div>
                 <label class="block text-xs text-gray-400 mb-1 flex justify-between">
                     <span>Visualization Speed</span>
-                    <span id="speed-display" class="text-[#00ffa6] font-bold">1.0x</span>
+                    <span id="speed-display" class="text-[#00ffa6] font-bold">3.0x</span>
                 </label>
-                <input type="range" id="input-speed" min="0.1" max="3.0" step="0.1" value="1.0" class="w-full mt-1 cursor-pointer">
+                <input type="range" id="input-speed" min="0.1" max="5.0" step="0.1" value="3.0" class="w-full mt-1 cursor-pointer">
                 <div class="relative w-full h-3 mt-0.5 text-[10px] text-gray-500">
                     <span class="absolute" style="left:0">0.1x</span>
-                    <span class="absolute" style="left:31%;transform:translateX(-50%)">1x</span>
-                    <span class="absolute" style="left:65.5%;transform:translateX(-50%)">2x</span>
-                    <span class="absolute right-0">3x</span>
+                    <span class="absolute" style="left:18%;transform:translateX(-50%)">1x</span>
+                    <span class="absolute" style="left:59%;transform:translateX(-50%)">3x</span>
+                    <span class="absolute right-0">5x</span>
                 </div>
             </div>
 
@@ -200,11 +202,10 @@
     <!-- Legend (centered wrap) -->
     <div id="ticker-legend" class="legend-wrap flex-shrink-0"></div>
 
-    <!-- Event List (overlaid on chart, limited height) -->
-    <div id="event-list" class="absolute top-32 left-12 z-10 flex flex-col gap-0 text-[10px] font-bold tracking-wider pointer-events-none" style="max-height:180px;overflow:hidden"></div>
-
     <!-- Chart -->
     <div class="relative flex-1 min-h-0 w-full mb-1 flex items-stretch">
+        <!-- Event List (anchored inside chart area) -->
+        <div id="event-list" class="absolute top-2 left-12 z-10 flex flex-col gap-0 text-[10px] font-bold tracking-wider pointer-events-none" style="max-height:180px;overflow:hidden"></div>
         <div id="chart-container" class="flex-1 min-w-0"></div>
         <div id="right-leaderboard" class="absolute inset-0 pointer-events-none z-20 overflow-visible transition-opacity duration-300"></div>
     </div>
@@ -245,6 +246,7 @@ let targetTickers = [], compTickers = [], allTickers = [];
 let tickerColors = {}, tickerNames = {};
 let totalPoints = 0, currentIndex = 0;
 let animationInterval, animationStep = 1;
+let tickMs = 54; // dynamic: will be recalculated per speed/data
 let investStrategy = 'daily';
 let investAmount = 1000;
 let showDividends = false;
@@ -582,9 +584,18 @@ fetchBtn.addEventListener('click', async () => {
         const showInvested = investStrategy !== 'lump';
         document.getElementById('inv-div').style.display = showInvested ? '' : 'none';
         document.getElementById('inv-block').style.display = showInvested ? '' : 'none';
-
-        const targetFrames = 1600 / parseFloat(speedSlider.value);
-        animationStep = Math.max(1, Math.ceil(totalPoints / targetFrames));
+        // Dynamic speed: compute interval so step=1 whenever possible (smoothest)
+        // Base: 3.0x speed → 55 seconds for any data length
+        const speed = parseFloat(speedSlider.value);
+        const rawTickMs = 165000 / (speed * totalPoints);
+        if (rawTickMs < 16) {
+            // Browser can't go below ~16ms, so increase step instead
+            animationStep = Math.ceil(16 / rawTickMs);
+            tickMs = Math.round(rawTickMs * animationStep);
+        } else {
+            animationStep = 1;
+            tickMs = Math.round(rawTickMs);
+        }
 
         buildLegend();
         setupScreen.classList.add('hidden');
@@ -695,7 +706,7 @@ function initChart() {
 
     myChart.setOption({
         animation: true,
-        animationDurationUpdate: 54,
+        animationDurationUpdate: tickMs,
         animationEasingUpdate: 'linear',
         grid: { top: 8, bottom: 44, left: 6, right: 10, containLabel: true },
         xAxis: {
@@ -887,7 +898,7 @@ startBtn.addEventListener('click', () => {
     initChart();
     startBtn.classList.add('hidden');
     resetBtn.classList.add('hidden');
-    animationInterval = setInterval(updateChart, 54);
+    animationInterval = setInterval(updateChart, tickMs);
 });
 
 window.addEventListener('resize', () => myChart.resize());
