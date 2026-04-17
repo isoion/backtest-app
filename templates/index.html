@@ -67,9 +67,13 @@
 
         /* Metrics bar */
         .metrics-bar {
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            width: 100%; gap: 2px; padding: 4px 6px; background: rgba(0,0,0,0.5);
+            flex-shrink: 0; margin-top: 2px;
+        }
+        .metrics-row {
             display: flex; flex-wrap: nowrap; justify-content: space-evenly; align-items: center;
-            width: 100%; gap: 1px 4px; padding: 3px 6px; background: rgba(0,0,0,0.5);
-            flex-shrink: 0; margin-top: 4px;
+            width: 100%; gap: 1px 4px; padding: 0px 2px;
         }
         .metrics-bar .metric { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
         .metrics-bar .m-label { font-size: 9px; color: #888; font-weight: 700; text-transform: uppercase; }
@@ -114,7 +118,7 @@
             </div>
             <div>
                 <label class="block text-xs text-gray-400 mb-1">Comparison Ticker(s) <span class="text-gray-600 text-[10px]">(comma-separated)</span></label>
-                <input type="text" id="input-comp" value="QQQ" placeholder="e.g., SPY,QQQ" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-sm text-center">
+                <input type="text" id="input-comp" value="QQQ" placeholder="e.g., SPY,QQQ" onfocus="this.select()" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-sm text-center">
             </div>
 
             <!-- Investment Amount -->
@@ -203,7 +207,7 @@
     <div id="ticker-legend" class="legend-wrap flex-shrink-0"></div>
 
     <!-- Chart -->
-    <div class="relative flex-1 min-h-0 w-full mb-3 flex items-stretch">
+    <div class="relative flex-1 min-h-0 w-full flex items-stretch">
         <!-- Event List (anchored inside chart area) -->
         <div id="event-list" class="absolute top-2 left-12 z-10 flex flex-col gap-0 text-[10px] font-bold tracking-wider pointer-events-none" style="max-height:180px;overflow:hidden"></div>
         <div id="chart-container" class="flex-1 min-w-0"></div>
@@ -211,19 +215,12 @@
     </div>
 
     <!-- Date -->
-    <div class="text-center w-full leading-none mt-2 mb-1">
+    <div class="text-center w-full leading-none mt-[-5px] mb-0 relative z-10">
         <span id="current-date" class="text-gray-400 font-bold tracking-wider text-[12px]">-</span>
     </div>
 
     <!-- Metrics bar (IN FLOW, below chart — no overlap with X-axis) -->
     <div id="metrics-bar" class="metrics-bar hidden">
-        <div class="metric"><span class="m-label">CAGR</span><span class="m-value text-[#00ffa6]" id="metric-cagr">0.00%</span></div>
-        <span class="m-div">│</span>
-        <div class="metric"><span class="m-label">MDD</span><span class="m-value text-[#ff4444]" id="metric-mdd">0.00%</span></div>
-        <span class="m-div">│</span>
-        <div class="metric"><span class="m-label">Rec</span><span class="m-value text-white" id="metric-recovery">0d</span></div>
-        <span class="m-div" id="inv-div" style="display:none">│</span>
-        <div class="metric" id="inv-block" style="display:none"><span class="m-label">Inv</span><span class="m-value text-[#888]" id="metric-invested">$0</span></div>
     </div>
 
     <!-- Social media bottom padding (buttons live here, below metrics) -->
@@ -253,7 +250,7 @@ let investStrategy = 'daily';
 let investAmount = 1000;
 let showDividends = false;
 
-const TARGET_COLORS = ['#00ffa6','#00ccff','#ff6b9d','#ffd93d','#c084fc','#f97316','#84cc16','#fb7185'];
+const TARGET_COLORS = ['#00ffa6','#ff007f','#ffd700','#00e5ff','#c084fc','#f97316','#84cc16','#fb7185'];
 const COMP_COLORS = ['#aaaaaa','#cccccc','#888888','#bbbbbb','#999999','#777777','#dddddd','#666666'];
 
 const STRAT_DESCS = {
@@ -308,7 +305,7 @@ divToggle.addEventListener('click', () => {
 // ============================================================
 // Strategy selector
 // ============================================================
-const STRAT_DEFAULTS = { lump: 1000, daily: '☕ Starbucks Latte(6.45)', weekly: '🍕🍺 Friday Night Pizza & Beer(30)', monthly: '🛵📦 Delivery App Addict(300)', yearly: '📱✨ New Phone Upgrade(1500)' };
+const STRAT_DEFAULTS = { lump: 1000, daily: '☕ Starbucks Latte(6.45)', weekly: 'Friday Night 🍻🍕(30)', monthly: '🛵📦 Delivery App Addict(300)', yearly: '📱✨ New Phone Upgrade(1500)' };
 
 document.querySelectorAll('.strat-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -520,12 +517,11 @@ fetchBtn.addEventListener('click', async () => {
     const investLabel = textPart ? `${textPart}(${fmtShort(investAmount)})` : fmtShort(investAmount);
     investStrategy = document.querySelector('.strat-btn.active')?.dataset.strat || 'lump';
 
-    if (!targetInput || !compInput) { showError("Enter at least one ticker in each field."); return; }
+    if (!targetInput) { showError("Enter at least one target ticker."); return; }
 
     targetTickers = targetInput.split(',').map(t => t.trim()).filter(t => t);
-    compTickers = compInput.split(',').map(t => t.trim()).filter(t => t);
+    compTickers = compInput ? compInput.split(',').map(t => t.trim()).filter(t => t) : [];
     allTickers = [...targetTickers, ...compTickers];
-    if (allTickers.length < 2) { showError("Enter at least 2 tickers total."); return; }
 
     tickerColors = {};
     targetTickers.forEach((t,i) => { tickerColors[t] = TARGET_COLORS[i % TARGET_COLORS.length]; });
@@ -582,10 +578,6 @@ fetchBtn.addEventListener('click', async () => {
         document.getElementById('chart-title').innerText = `${targetNames.join(', ')} vs ${compNames.join(', ')}`;
         document.getElementById('chart-subtitle').innerText = `${subSuffix} · ${periodDisplay}`;
 
-        // Show/hide Invested metric based on strategy
-        const showInvested = investStrategy !== 'lump';
-        document.getElementById('inv-div').style.display = showInvested ? '' : 'none';
-        document.getElementById('inv-block').style.display = showInvested ? '' : 'none';
         // Dynamic speed: compute interval so step=1 whenever possible (smoothest)
         // Base: 3.0x speed → 55 seconds for any data length
         const speed = parseFloat(speedSlider.value);
@@ -657,15 +649,32 @@ function initChart() {
     document.getElementById('current-date').innerText = fmtDate(fullData.dates[0]);
     eventListPanel.innerHTML = '';
 
+    const metricsBar = document.getElementById('metrics-bar');
+    metricsBar.classList.remove('hidden');
+    metricsBar.innerHTML = '';
+    targetTickers.forEach(t => {
+        metricsBar.innerHTML += `
+            <div class="metrics-row">
+                <div class="metric"><span class="m-label">CAGR</span><span class="m-value inline-block text-right w-[42px]" style="color:${tickerColors[t]}" id="metric-cagr-${t}">0.00%</span></div>
+                <span class="m-div">│</span>
+                <div class="metric"><span class="m-label">MDD</span><span class="m-value text-[#ff4444] inline-block text-right w-[42px]" id="metric-mdd-${t}">0.00%</span></div>
+                <span class="m-div">│</span>
+                <div class="metric"><span class="m-label">Recovery</span><span class="m-value text-white inline-block text-right w-[28px]" id="metric-rec-${t}">0d</span></div>
+                <span class="m-div div-inv-${t}" style="display:none">│</span>
+                <div class="metric div-inv-${t}" style="display:none"><span class="m-label">Inv</span><span class="m-value text-[#888] inline-block text-right w-[38px]" id="metric-inv-${t}">$0</span></div>
+            </div>
+        `;
+    });
+    if (investStrategy !== 'lump') {
+        document.querySelectorAll('[class*="div-inv-"]').forEach(el => el.style.display = '');
+    }
+
     allTickers.forEach(t => {
         const el = document.getElementById(`val-${t}`);
         if (el) el.innerText = '0.00%';
     });
 
-    metricsBar.classList.remove('hidden');
-    document.getElementById('metric-cagr').innerText = '0.00%';
-    document.getElementById('metric-cagr').style.color = '#00ffa6';
-    document.getElementById('metric-mdd').innerText = '0.00%';
+
 
     const lbContainer = document.getElementById('right-leaderboard');
     if (lbContainer) {
@@ -687,17 +696,14 @@ function initChart() {
         
         const s = {
             name: ticker, type: 'line', data: [], smooth: true, symbol: 'none',
-            lineStyle: { width: isP ? 2 : 1, color: color, type: 'solid', shadowBlur: isT ? 12 : 5, shadowColor: color },
+            lineStyle: { width: isT ? 2 : 1, color: color, type: 'solid', shadowBlur: isT ? 12 : 5, shadowColor: color },
             endLabel: { show: false },
             labelLayout: { moveOverlap: 'shiftY' },
-            z: isP ? 10 : (isT ? 5 : 1)
+            z: isT ? 10 : 1
         };
-        if (isP) {
+        if (isT) {
             s.areaStyle = { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:hexRgba(color,0.25)},{offset:1,color:hexRgba(color,0)}]) };
-            s.markPoint = { data: [], animation: false, label: { show: false } };
-            s.animation = false;
-        } else if (isT) {
-            s.areaStyle = { color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:hexRgba(color,0.1)},{offset:1,color:hexRgba(color,0)}]) };
+            if (isP) s.markPoint = { data: [], animation: false, label: { show: false } };
             s.animation = false;
         }
         series.push(s);
@@ -718,7 +724,7 @@ function initChart() {
         animation: true,
         animationDurationUpdate: 200,
         animationEasingUpdate: 'cubicOut',
-        grid: { top: 8, bottom: 44, left: 6, right: 10, containLabel: true },
+        grid: { top: 8, bottom: 22, left: 6, right: 10, containLabel: true },
         xAxis: {
             type: 'value', min: 0,
             splitLine: { show: false },
@@ -741,6 +747,18 @@ function initChart() {
         },
         series
     }, true);
+
+    const videoContainer = document.querySelector('.video-container');
+    if (targetTickers.length >= 4) {
+        videoContainer.style.paddingTop = '1vh';
+        videoContainer.style.paddingBottom = '2vh';
+    } else {
+        videoContainer.style.paddingTop = '4vh';
+        videoContainer.style.paddingBottom = '6.8vh';
+    }
+    
+    // Force ECharts to recalculate its internal canvas size after DOM reflows
+    setTimeout(() => { if (myChart) myChart.resize(); }, 10);
 }
 
 // ============================================================
@@ -836,9 +854,11 @@ function updateChart(now) {
 
         let placed = [];
         const LABEL_H = 22;
+        const chartH = myChart.getHeight();
+        const MAX_Y = chartH - 44 - LABEL_H; // Prevent label from spilling into X-axis area
 
+        // Pass 1: compute positions with vertical collision resolution
         items.forEach(item => {
-            // Option 3 Mix: Use a smoothed anchor (Moving Average of last 12 points ~ 3 months)
             const tickerKey = item.t.replace('-DIV', '');
             const sourceArr = item.isDiv ? fullData.divPrices[tickerKey] : fullData.prices[tickerKey];
             const startIdx = Math.max(0, currentIndex - 11);
@@ -849,34 +869,40 @@ function updateChart(now) {
             if (!coords) return;
 
             let x = coords[0];
-            let y = coords[1];
-            y -= (LABEL_H / 2);
+            let y = coords[1] - (LABEL_H / 2);
 
-            // Vertical collision resolution
-            if (placed.length > 0 && y < placed[placed.length - 1] + LABEL_H + 2) {
-                y = placed[placed.length - 1] + LABEL_H + 2;
+            if (placed.length > 0 && y < placed[placed.length - 1].y + LABEL_H + 2) {
+                y = placed[placed.length - 1].y + LABEL_H + 2;
             }
-            placed.push(y);
+            placed.push({ item, x, y });
+        });
 
-            const el = document.getElementById(`lb-item-${item.t}`);
-            const valEl = document.getElementById(`lb-val-${item.t}`);
+        // Pass 2: clamp bottom overflow
+        if (placed.length > 0) {
+            let overflow = placed[placed.length - 1].y - MAX_Y;
+            if (overflow > 0) {
+                placed.forEach(p => p.y -= overflow);
+            }
+        }
+
+        // Pass 3: apply DOM
+        const chartW = myChart.getWidth();
+        placed.forEach(p => {
+            const el = document.getElementById(`lb-item-${p.item.t}`);
+            const valEl = document.getElementById(`lb-val-${p.item.t}`);
             if (el && valEl) {
-                const chartW = myChart.getWidth();
-                let finalX = x + 4; // Default to right side
-                let finalY = y;
-
-                // Edge detection: If label is too close to the right edge, flip it to the left
-                if (x > chartW - 70) {
-                    finalX = x - 68; // Move to the left of the point
-                    finalY = y - 18; // Shift up slightly to avoid overlapping the line tip
-                    if (finalY < 10) finalY = y + 18; // If hitting top, shift down instead
+                let finalX = p.x + 4;
+                let finalY = p.y;
+                if (p.x > chartW - 70) {
+                    finalX = p.x - 68;
+                    finalY = p.y - 18;
+                    if (finalY < 10) finalY = p.y + 18;
                 }
-
                 el.style.left = finalX + 'px';
                 el.style.top = finalY + 'px';
-                el.style.display = Math.floor(item.v) === 0 ? 'none' : 'flex';
+                el.style.display = Math.floor(p.item.v) === 0 ? 'none' : 'flex';
                 el.style.opacity = '1';
-                valEl.innerText = fmtDollar(item.v);
+                valEl.innerText = fmtDollar(p.item.v);
             }
         });
     }
@@ -905,36 +931,38 @@ function updateChart(now) {
     }).join('');
 
     // Metrics
-    const pp = fullData.prices[targetTickers[0]];
-    const pi = fullData.invested[targetTickers[0]];
-    let peak = 0, mdd = 0, maxDD = 0, curDD = 0;
+    targetTickers.forEach(t => {
+        const pp = fullData.prices[t];
+        const pi = fullData.invested[t];
+        let peak = 0, mdd = 0, maxDD = 0, curDD = 0;
 
-    for (let i = 0; i <= currentIndex && i < pp.length; i++) {
-        const p = pp[i];
-        if (p >= peak) { peak = p; curDD = 0; } else { curDD++; if (curDD > maxDD) maxDD = curDD; }
-        const dd = (p - peak) / peak;
-        if (dd < mdd) mdd = dd;
-    }
+        for (let i = 0; i <= currentIndex && i < pp.length; i++) {
+            const p = pp[i];
+            if (p >= peak) { peak = p; curDD = 0; } else { curDD++; if (curDD > maxDD) maxDD = curDD; }
+            const dd = (p - peak) / peak;
+            if (dd < mdd) mdd = dd;
+        }
 
-    const latestVal = pp[Math.min(currentIndex, pp.length-1)];
-    const latestInv = pi[Math.min(currentIndex, pi.length-1)];
+        const latestVal = pp[Math.min(currentIndex, pp.length-1)];
+        const latestInv = pi[Math.min(currentIndex, pi.length-1)];
 
-    // CAGR (always shown)
-    const yrs = (currentIndex + 1) / 252;
-    const cagr = yrs > 0 ? Math.pow(latestVal / latestInv, 1 / yrs) - 1 : 0;
-    document.getElementById('metric-cagr').innerText = (cagr * 100).toFixed(2) + '%';
-    document.getElementById('metric-cagr').style.color = cagr >= 0 ? '#00ffa6' : '#ff4444';
+        const yrs = (currentIndex + 1) / 252;
+        const cagr = yrs > 0 ? Math.pow(latestVal / latestInv, 1 / yrs) - 1 : 0;
+        
+        const elCagr = document.getElementById(`metric-cagr-${t}`);
+        if(elCagr) elCagr.innerText = (cagr * 100).toFixed(2) + '%';
+        
+        const elMdd = document.getElementById(`metric-mdd-${t}`);
+        if(elMdd) elMdd.innerText = (mdd * 100).toFixed(2) + '%';
+        
+        const elRec = document.getElementById(`metric-rec-${t}`);
+        if(elRec) elRec.innerText = maxDD + 'd';
 
-    // MDD (always shown)
-    document.getElementById('metric-mdd').innerText = (mdd * 100).toFixed(2) + '%';
-
-    // Recovery (always shown)
-    document.getElementById('metric-recovery').innerText = maxDD + 'd';
-
-    // Invested (DCA only)
-    if (investStrategy !== 'lump') {
-        document.getElementById('metric-invested').innerText = fmtShort(latestInv);
-    }
+        if (investStrategy !== 'lump') {
+            const elInv = document.getElementById(`metric-inv-${t}`);
+            if(elInv) elInv.innerText = fmtShort(latestInv);
+        }
+    });
 }
 
 // ============================================================
