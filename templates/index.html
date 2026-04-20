@@ -250,7 +250,12 @@ let investStrategy = 'daily';
 let investAmount = 1000;
 let showDividends = false;
 
-const TARGET_COLORS = ['#00ffa6','#ff007f','#ffd700','#00e5ff','#c084fc','#f97316','#84cc16','#fb7185'];
+const TARGET_COLORS_BASE = ['#ff007f','#ffd700','#00e5ff','#c084fc','#f97316','#84cc16','#fb7185'];
+function shuffledTargetColors() {
+    const arr = [...TARGET_COLORS_BASE];
+    for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+    return ['#00ffa6', ...arr];
+}
 const COMP_COLORS = ['#aaaaaa','#cccccc','#888888','#bbbbbb','#999999','#777777','#dddddd','#666666'];
 
 const STRAT_DESCS = {
@@ -524,6 +529,7 @@ fetchBtn.addEventListener('click', async () => {
     allTickers = [...targetTickers, ...compTickers];
 
     tickerColors = {};
+    const TARGET_COLORS = shuffledTargetColors();
     targetTickers.forEach((t,i) => { tickerColors[t] = TARGET_COLORS[i % TARGET_COLORS.length]; });
     compTickers.forEach((t,i) => { tickerColors[t] = COMP_COLORS[i % COMP_COLORS.length]; });
 
@@ -575,7 +581,14 @@ fetchBtn.addEventListener('click', async () => {
         const subSuffix = investStrategy === 'lump' ? `${investLabel} Invested` : `${investLabel}${freq[investStrategy]}`;
         const targetNames = targetTickers.map(t => shortName(t, 20));
         const compNames = compTickers.map(t => shortName(t, 20));
-        document.getElementById('chart-title').innerText = `${targetNames.join(', ')} vs ${compNames.join(', ')}`;
+        let titleText;
+        if (targetTickers.length > 1) {
+            titleText = targetNames[0] + ' vs ' + targetNames.slice(1).join(', ');
+            if (compNames.length > 0) titleText += ' (vs ' + compNames.join(', ') + ')';
+        } else {
+            titleText = compNames.length > 0 ? `${targetNames[0]} vs ${compNames.join(', ')}` : targetNames[0];
+        }
+        document.getElementById('chart-title').innerText = titleText;
         document.getElementById('chart-subtitle').innerText = `${subSuffix} · ${periodDisplay}`;
 
         // Dynamic speed: compute interval so step=1 whenever possible (smoothest)
@@ -930,24 +943,40 @@ function updateChart(now) {
         return `<div class="${c} bg-black/60 border border-gray-800 px-1.5 py-0 rounded backdrop-blur-sm shadow mb-[1px]">${fmtDate(e.date)} : ${e.label}</div>`;
     }).join('');
 
-    // Metrics
+    // Metrics — use actual calendar dates for CAGR and Recovery
     targetTickers.forEach(t => {
         const pp = fullData.prices[t];
         const pi = fullData.invested[t];
-        let peak = 0, mdd = 0, maxDD = 0, curDD = 0;
+        let peak = 0, mdd = 0;
+        let peakIdx = 0, maxRecoveryDays = 0;
 
         for (let i = 0; i <= currentIndex && i < pp.length; i++) {
             const p = pp[i];
-            if (p >= peak) { peak = p; curDD = 0; } else { curDD++; if (curDD > maxDD) maxDD = curDD; }
+            if (p >= peak) {
+                // Recovered or new high: measure recovery duration in real calendar days
+                if (i > 0 && peakIdx < i) {
+                    const recDays = Math.round((new Date(fullData.dates[i]) - new Date(fullData.dates[peakIdx])) / 86400000);
+                    if (recDays > maxRecoveryDays) maxRecoveryDays = recDays;
+                }
+                peak = p; peakIdx = i;
+            }
             const dd = (p - peak) / peak;
             if (dd < mdd) mdd = dd;
+        }
+        // If still in drawdown at current index, count ongoing recovery
+        if (pp[Math.min(currentIndex, pp.length-1)] < peak && peakIdx <= currentIndex) {
+            const ongoingDays = Math.round((new Date(fullData.dates[Math.min(currentIndex, pp.length-1)]) - new Date(fullData.dates[peakIdx])) / 86400000);
+            if (ongoingDays > maxRecoveryDays) maxRecoveryDays = ongoingDays;
         }
 
         const latestVal = pp[Math.min(currentIndex, pp.length-1)];
         const latestInv = pi[Math.min(currentIndex, pi.length-1)];
 
-        const yrs = (currentIndex + 1) / 252;
-        const cagr = yrs > 0 ? Math.pow(latestVal / latestInv, 1 / yrs) - 1 : 0;
+        // CAGR using real calendar dates
+        const startDate = new Date(fullData.dates[0]);
+        const curDate = new Date(fullData.dates[Math.min(currentIndex, fullData.dates.length-1)]);
+        const yrs = (curDate - startDate) / (365.25 * 24 * 60 * 60 * 1000);
+        const cagr = yrs > 0.01 ? Math.pow(latestVal / latestInv, 1 / yrs) - 1 : 0;
         
         const elCagr = document.getElementById(`metric-cagr-${t}`);
         if(elCagr) elCagr.innerText = (cagr * 100).toFixed(2) + '%';
@@ -956,7 +985,7 @@ function updateChart(now) {
         if(elMdd) elMdd.innerText = (mdd * 100).toFixed(2) + '%';
         
         const elRec = document.getElementById(`metric-rec-${t}`);
-        if(elRec) elRec.innerText = maxDD + 'd';
+        if(elRec) elRec.innerText = maxRecoveryDays + 'd';
 
         if (investStrategy !== 'lump') {
             const elInv = document.getElementById(`metric-inv-${t}`);

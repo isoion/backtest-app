@@ -129,8 +129,8 @@ def get_backtest_data():
     comps = [c.strip() for c in comp_str.split(',') if c.strip()]
     all_tickers = targets + comps
 
-    if not targets or not comps:
-        return jsonify({"error": "Target과 Comparison 티커를 각각 하나 이상 입력해주세요."}), 400
+    if not targets:
+        return jsonify({"error": "Target 티커를 하나 이상 입력해주세요."}), 400
 
     years = int(period_str.replace('y', ''))
     start_date = (datetime.now() - timedelta(days=years*365)).strftime('%Y-%m-%d')
