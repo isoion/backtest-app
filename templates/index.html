@@ -27,8 +27,8 @@
             width: 100%; max-width: 450px;
             height: 100vh; height: 100dvh;
             background-color: #000000;
-            padding-top: 4vh;
-            padding-bottom: 6.8vh;
+            padding-top: 1vh;
+            padding-bottom: 2vh;
             display: flex; flex-direction: column;
             position: relative;
             box-shadow: 0 0 20px rgba(255,255,255,0.1);
@@ -117,7 +117,7 @@
             </div>
             <div>
                 <label class="block text-xs text-gray-400 mb-1">Comparison Ticker(s) <span class="text-gray-600 text-[10px]">(space-separated)</span></label>
-                <input type="text" id="input-comp" value="QQQ" placeholder="e.g., SPY QQQ" onfocus="this.select()" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-sm text-center">
+                <input type="text" id="input-comp" value="" placeholder="e.g., SPY QQQ" onfocus="this.select()" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-sm text-center">
             </div>
 
             <!-- Investment Amount -->
@@ -125,7 +125,7 @@
                 <label class="block text-xs text-gray-400 mb-1">Investment Amount ($)</label>
                 <div class="flex items-center bg-gray-800 rounded-lg border border-gray-700 focus-within:border-[#00ffa6] overflow-hidden">
                     <span class="text-gray-500 font-bold pl-3 text-sm">$</span>
-                    <input type="text" id="input-amount" value="☕ Starbucks Latte(6.45)" class="flex-1 bg-transparent text-white p-2.5 outline-none font-bold text-sm text-center" placeholder="e.g., 1000 or Starbucks Latte(6.45)">
+                    <input type="text" id="input-amount" value="☕ Daily Latte(5)" class="flex-1 bg-transparent text-white p-2.5 outline-none font-bold text-sm text-center" placeholder="e.g., 1000 or Starbucks Latte(6.45)">
                     <div class="border-l border-gray-700 pl-3 pr-3 py-2 h-full flex self-stretch items-center bg-black/40">
                         <div class="div-toggle active" id="div-toggle" title="Reinvest dividends">
                             <span class="div-toggle-label uppercase tracking-widest mr-1">REINVEST</span>
@@ -310,7 +310,7 @@ divToggle.addEventListener('click', () => {
 // ============================================================
 // Strategy selector
 // ============================================================
-const STRAT_DEFAULTS = { lump: 1000, daily: '☕ Starbucks Latte(6.45)', weekly: 'Friday Night 🍻🍕(30)', monthly: '🛵📦 Delivery App Addict(300)', yearly: '📱✨ New Phone Upgrade(1500)' };
+const STRAT_DEFAULTS = { lump: 1000, daily: '☕ Daily Latte(5)', weekly: '🍕🍻 Pizza&Beer(30)', monthly: '🛵📦 Delivery App Addict(300)', yearly: '📱✨ New Phone Upgrade(1500)' };
 
 document.querySelectorAll('.strat-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -682,8 +682,9 @@ function initChart() {
     summaryCards.classList.remove('hidden');
     summaryCards.innerHTML = '';
     let cardsHtml = '<div class="summary-cards-inner">';
+    const vsStyle = allTickers.length === 2 ? 'font-size: 22px; padding: 0 8px;' : '';
     allTickers.forEach((t, idx) => {
-        if (idx > 0) cardsHtml += '<div class="summary-vs">vs</div>';
+        if (idx > 0) cardsHtml += `<div class="summary-vs" style="${vsStyle}">vs</div>`;
         const color = tickerColors[t];
         cardsHtml += `<div class="summary-card">
             <div class="sc-name" style="color:${color}">${shortName(t)}</div>
@@ -763,11 +764,11 @@ function initChart() {
 
     const videoContainer = document.querySelector('.video-container');
     if (targetTickers.length >= 4) {
+        videoContainer.style.paddingTop = '0.5vh';
+        videoContainer.style.paddingBottom = '1vh';
+    } else {
         videoContainer.style.paddingTop = '1vh';
         videoContainer.style.paddingBottom = '2vh';
-    } else {
-        videoContainer.style.paddingTop = '4vh';
-        videoContainer.style.paddingBottom = '6.8vh';
     }
     
     // Force ECharts to recalculate its internal canvas size after DOM reflows
