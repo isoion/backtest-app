@@ -65,20 +65,19 @@
         .legend-ticker { font-size: 9px; font-weight: 700; white-space: nowrap; }
         .legend-value { font-size: 12px; font-weight: 900; white-space: nowrap; }
 
-        /* Metrics bar */
-        .metrics-bar {
-            display: flex; flex-direction: column; justify-content: center; align-items: center;
-            width: 100%; gap: 2px; padding: 4px 6px; background: rgba(0,0,0,0.5);
-            flex-shrink: 0; margin-top: 2px;
+        /* Summary cards */
+        .summary-cards-inner {
+            display: flex; justify-content: center; align-items: flex-start;
+            width: 100%; gap: 0; padding: 4px 10px 2px; flex-shrink: 0;
         }
-        .metrics-row {
-            display: flex; flex-wrap: nowrap; justify-content: space-evenly; align-items: center;
-            width: 100%; gap: 1px 4px; padding: 0px 2px;
+        .summary-card {
+            flex: 1; text-align: center; padding: 4px 2px;
         }
-        .metrics-bar .metric { display: flex; align-items: baseline; gap: 3px; white-space: nowrap; }
-        .metrics-bar .m-label { font-size: 9px; color: #888; font-weight: 700; text-transform: uppercase; }
-        .metrics-bar .m-value { font-size: 11px; font-weight: 900; white-space: nowrap; }
-        .metrics-bar .m-div { color: #444; font-size: 10px; margin: 0 1px; }
+        .summary-card .sc-name { font-size: 13px; font-weight: 900; margin-bottom: 1px; }
+        .summary-card .sc-invested { font-size: 9px; color: #888; font-weight: 700; }
+        .summary-card .sc-profit { font-size: 22px; font-weight: 900; line-height: 1.15; }
+        .summary-card .sc-return { font-size: 12px; font-weight: 700; margin-left: 2px; }
+        .summary-vs { display: flex; align-items: center; justify-content: center; font-size: 11px; color: #555; font-weight: 900; padding: 0 2px; align-self: center; }
 
         /* Strategy buttons */
         .strat-group { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
@@ -113,12 +112,12 @@
         <div class="flex flex-col gap-3">
             <!-- Tickers -->
             <div>
-                <label class="block text-xs text-gray-400 mb-1">Target Ticker(s) <span class="text-gray-600 text-[10px]">(comma-separated)</span></label>
-                <input type="text" id="input-target" value="NVDA" placeholder="e.g., NVDA,AAPL,GOOG,TSLA" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-[#00ffa6] outline-none uppercase font-bold text-sm text-center">
+                <label class="block text-xs text-gray-400 mb-1">Target Ticker(s) <span class="text-gray-600 text-[10px]">(space-separated)</span></label>
+                <input type="text" id="input-target" value="NVDA" placeholder="e.g., NVDA AAPL GOOG TSLA" onfocus="this.select()" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-[#00ffa6] outline-none uppercase font-bold text-sm text-center">
             </div>
             <div>
-                <label class="block text-xs text-gray-400 mb-1">Comparison Ticker(s) <span class="text-gray-600 text-[10px]">(comma-separated)</span></label>
-                <input type="text" id="input-comp" value="QQQ" placeholder="e.g., SPY,QQQ" onfocus="this.select()" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-sm text-center">
+                <label class="block text-xs text-gray-400 mb-1">Comparison Ticker(s) <span class="text-gray-600 text-[10px]">(space-separated)</span></label>
+                <input type="text" id="input-comp" value="QQQ" placeholder="e.g., SPY QQQ" onfocus="this.select()" class="w-full bg-gray-800 text-white p-2.5 rounded-lg border border-gray-700 focus:border-gray-400 outline-none uppercase font-bold text-sm text-center">
             </div>
 
             <!-- Investment Amount -->
@@ -128,8 +127,8 @@
                     <span class="text-gray-500 font-bold pl-3 text-sm">$</span>
                     <input type="text" id="input-amount" value="☕ Starbucks Latte(6.45)" class="flex-1 bg-transparent text-white p-2.5 outline-none font-bold text-sm text-center" placeholder="e.g., 1000 or Starbucks Latte(6.45)">
                     <div class="border-l border-gray-700 pl-3 pr-3 py-2 h-full flex self-stretch items-center bg-black/40">
-                        <div class="div-toggle" id="div-toggle" title="Show dividend income">
-                            <span class="div-toggle-label uppercase tracking-widest mr-1">DIV</span>
+                        <div class="div-toggle active" id="div-toggle" title="Reinvest dividends">
+                            <span class="div-toggle-label uppercase tracking-widest mr-1">REINVEST</span>
                             <div class="div-toggle-track"><div class="div-toggle-thumb"></div></div>
                         </div>
                     </div>
@@ -197,10 +196,16 @@
 
     <!-- ===== MAIN VIZ ===== -->
     <!-- Title -->
-    <div class="px-4 pt-4 pb-0.5 text-center flex-shrink-0">
-        <h1 id="chart-title" class="text-white text-xl font-black mb-0.5 px-2 truncate">NVDA vs SPY</h1>
-        <p id="chart-subtitle" class="text-gray-400 text-sm font-semibold tracking-wide">$1,000 Invested · 20 Years</p>
-        <p class="text-[9px] text-gray-600 tracking-[0.25em] mt-0.5" style="font-weight:600">COREANO AI</p>
+    <div class="px-4 pt-3 pb-0 text-center flex-shrink-0">
+        <h1 id="chart-title" class="text-white text-2xl font-black mb-0.5 px-2 leading-tight">NVDA vs SPY</h1>
+        <p id="chart-subtitle" class="text-[#ffd93d] text-[13px] font-bold tracking-wide mt-0.5">$1,000 Daily · 20 Years</p>
+        <!-- Date & Progress Bar -->
+        <div class="mt-1.5 mb-0.5 px-2">
+            <span id="current-date" class="text-gray-400 font-bold tracking-wider text-[12px]">-</span>
+            <div class="w-full h-[3px] bg-gray-800 rounded-full mt-1 overflow-hidden">
+                <div id="progress-bar" class="h-full bg-gray-500 rounded-full transition-all duration-200" style="width:0%"></div>
+            </div>
+        </div>
     </div>
 
     <!-- Legend (centered wrap) -->
@@ -214,13 +219,8 @@
         <div id="right-leaderboard" class="absolute inset-0 pointer-events-none z-20 overflow-visible transition-opacity duration-300"></div>
     </div>
 
-    <!-- Date -->
-    <div class="text-center w-full leading-none mt-[-5px] mb-0 relative z-10">
-        <span id="current-date" class="text-gray-400 font-bold tracking-wider text-[12px]">-</span>
-    </div>
-
-    <!-- Metrics bar (IN FLOW, below chart — no overlap with X-axis) -->
-    <div id="metrics-bar" class="metrics-bar hidden">
+    <!-- Summary Cards (below chart: company name, invested, profit with return%) -->
+    <div id="summary-cards" class="flex-shrink-0 hidden">
     </div>
 
     <!-- Social media bottom padding (buttons live here, below metrics) -->
@@ -243,12 +243,12 @@ let targetTickers = [], compTickers = [], allTickers = [];
 let tickerColors = {}, tickerNames = {};
 let totalPoints = 0, currentIndex = 0;
 let currentFloatIndex = 0, lastFrameTime = 0, animationRAF = null;
-let seriesCache = {}, divSeriesCache = {};
+let seriesCache = {};
 let animationInterval, animationStep = 1;
 let tickMs = 54; // dynamic: will be recalculated per speed/data
 let investStrategy = 'daily';
 let investAmount = 1000;
-let showDividends = false;
+let reinvestDividends = true;
 
 const TARGET_COLORS_BASE = ['#ff007f','#ffd700','#00e5ff','#c084fc','#f97316','#84cc16','#fb7185'];
 function shuffledTargetColors() {
@@ -277,7 +277,7 @@ const startBtn = document.getElementById('start-btn');
 const resetBtn = document.getElementById('reset-btn');
 const speedSlider = document.getElementById('input-speed');
 const periodSlider = document.getElementById('input-period');
-const metricsBar = document.getElementById('metrics-bar');
+const summaryCards = document.getElementById('summary-cards');
 const eventListPanel = document.getElementById('event-list');
 const legendPanel = document.getElementById('ticker-legend');
 const fullscreenBtn = document.getElementById('fullscreen-btn');
@@ -301,10 +301,10 @@ fullscreenBtn.addEventListener('click', toggleFullscreen);
 document.addEventListener('fullscreenchange', () => { fullscreenBtn.innerText = document.fullscreenElement ? '✕' : '⛶'; setTimeout(() => myChart.resize(), 100); });
 document.addEventListener('webkitfullscreenchange', () => { fullscreenBtn.innerText = document.webkitFullscreenElement ? '✕' : '⛶'; setTimeout(() => myChart.resize(), 100); });
 
-// Dividend toggle
+// Dividend reinvestment toggle
 divToggle.addEventListener('click', () => {
-    showDividends = !showDividends;
-    divToggle.classList.toggle('active', showDividends);
+    reinvestDividends = !reinvestDividends;
+    divToggle.classList.toggle('active', reinvestDividends);
 });
 
 // ============================================================
@@ -372,6 +372,22 @@ const KNOWN_NAMES = {
     'TLT': 'Treasury 20Y', 'ARKK': 'ARK Innovation',
     'VEA': 'Developed Mkt', 'VWO': 'Emerging Mkt',
     'XLF': 'Financials', 'XLE': 'Energy', 'XLK': 'Technology',
+    'GOOG': 'Google', 'GOOGL': 'Google', 'AAPL': 'Apple',
+    'MSFT': 'Microsoft', 'AMZN': 'Amazon', 'META': 'Meta',
+    'TSLA': 'Tesla', 'NVDA': 'NVIDIA', 'NFLX': 'Netflix',
+    'AMD': 'AMD', 'INTC': 'Intel', 'CRM': 'Salesforce',
+    'ADBE': 'Adobe', 'PYPL': 'PayPal', 'UBER': 'Uber',
+    'ABNB': 'Airbnb', 'SHOP': 'Shopify', 'SQ': 'Block',
+    'SNAP': 'Snapchat', 'PINS': 'Pinterest', 'SPOT': 'Spotify',
+    'ZM': 'Zoom', 'COIN': 'Coinbase', 'PLTR': 'Palantir',
+    'BA': 'Boeing', 'DIS': 'Disney', 'KO': 'Coca-Cola',
+    'PEP': 'Pepsi', 'MCD': 'McDonald\'s', 'NKE': 'Nike',
+    'WMT': 'Walmart', 'COST': 'Costco', 'TGT': 'Target',
+    'JPM': 'JPMorgan', 'V': 'Visa', 'MA': 'Mastercard',
+    'JNJ': 'Johnson & Johnson', 'PFE': 'Pfizer', 'MRNA': 'Moderna',
+    'BRK-B': 'Berkshire', 'BRK.B': 'Berkshire',
+    'TSM': 'TSMC', 'BABA': 'Alibaba', 'PDD': 'PDD Holdings',
+    'TQQQ': 'Nasdaq 3x', 'SOXL': 'Semicon 3x', 'UPRO': 'S&P 3x',
 };
 
 // Shorten company name (e.g., "NVIDIA Corporation" -> "NVIDIA")
@@ -424,7 +440,7 @@ function processMultiData(rawData, tickers) {
     if (!refFiltered.length) throw new Error("No overlapping data.");
 
     const dates = refFiltered.map(d => d.date);
-    const prices = {}, invested = {}, divPrices = {};
+    const prices = {}, invested = {};
 
     // Get aligned raw prices and dividend data
     const rawMap = {}, divMap = {};
@@ -452,30 +468,31 @@ function processMultiData(rawData, tickers) {
         const raw = rawMap[ticker];
         const divs = divMap[ticker];
         let shares = 0, cumInv = 0;
-        let cumDiv = 0; // cumulative dividend income (cash, not reinvested)
-        const vals = [], invs = [], dVals = [];
+        const vals = [], invs = [];
 
         for (let i = 0; i < dates.length; i++) {
             if (isInvestDay(i, dates, investStrategy)) {
                 shares += investAmount / raw[i];
                 cumInv += investAmount;
             }
-            // Accumulate dividend income as cash (per-share dividend * shares held)
+            // Dividend reinvestment: buy more shares with dividend income
             if (divs[i] > 0 && shares > 0) {
-                cumDiv += divs[i] * shares;
+                if (reinvestDividends) {
+                    const divCash = divs[i] * shares;
+                    shares += divCash / raw[i];
+                }
+                // If not reinvesting, dividends are simply ignored (no separate tracking)
             }
             vals.push(shares * raw[i]);
-            dVals.push(cumDiv);
             invs.push(cumInv);
         }
         prices[ticker] = vals;
-        divPrices[ticker] = dVals;
         invested[ticker] = invs;
     });
 
     // Downsample output to bi-weekly (every 2 weeks) to smooth charting
-    const wDates = [], wPrices = {}, wDivPrices = {}, wInvested = {};
-    tickers.forEach(t => { wPrices[t] = []; wDivPrices[t] = []; wInvested[t] = []; });
+    const wDates = [], wPrices = {}, wInvested = {};
+    tickers.forEach(t => { wPrices[t] = []; wInvested[t] = []; });
 
     let weekCount = 0;
     for (let i = 0; i < dates.length; i++) {
@@ -484,7 +501,6 @@ function processMultiData(rawData, tickers) {
             wDates.push(dates[i]);
             tickers.forEach(t => {
                 wPrices[t].push(prices[t][i]);
-                wDivPrices[t].push(divPrices[t][i]);
                 wInvested[t].push(invested[t][i]);
             });
             continue;
@@ -496,13 +512,12 @@ function processMultiData(rawData, tickers) {
             wDates.push(dates[i]);
             tickers.forEach(t => {
                 wPrices[t].push(prices[t][i]);
-                wDivPrices[t].push(divPrices[t][i]);
                 wInvested[t].push(invested[t][i]);
             });
         }
     }
 
-    return { dates: wDates, prices: wPrices, divPrices: wDivPrices, invested: wInvested };
+    return { dates: wDates, prices: wPrices, invested: wInvested };
 }
 
 // ============================================================
@@ -524,8 +539,8 @@ fetchBtn.addEventListener('click', async () => {
 
     if (!targetInput) { showError("Enter at least one target ticker."); return; }
 
-    targetTickers = targetInput.split(',').map(t => t.trim()).filter(t => t);
-    compTickers = compInput ? compInput.split(',').map(t => t.trim()).filter(t => t) : [];
+    targetTickers = targetInput.split(/[\s,]+/).filter(t => t);
+    compTickers = compInput ? compInput.split(/[\s,]+/).filter(t => t) : [];
     allTickers = [...targetTickers, ...compTickers];
 
     tickerColors = {};
@@ -576,20 +591,21 @@ fetchBtn.addEventListener('click', async () => {
         const actualYears = ((lastDate - firstDate) / (365.25 * 24 * 60 * 60 * 1000)).toFixed(1);
         const periodDisplay = actualYears % 1 === 0 ? Math.floor(actualYears) + ' Years' : actualYears + ' Years';
 
-        // Subtitle — use company names for title
-        const freq = {lump:'Invest',daily:'/Day',weekly:'/Wk',monthly:'/Mo',yearly:'/Yr'};
-        const subSuffix = investStrategy === 'lump' ? `${investLabel} Invested` : `${investLabel}${freq[investStrategy]}`;
+        // Subtitle — use company names for title, yellow condition text
+        const freq = {lump:'Once',daily:'/Day',weekly:'/Week',monthly:'/Month',yearly:'/Year'};
+        const subSuffix = investStrategy === 'lump' ? `${investLabel} Invested Once` : `${investLabel}${freq[investStrategy]}`;
+        const divLabel = reinvestDividends ? ' (Dividend Reinvested)' : '';
         const targetNames = targetTickers.map(t => shortName(t, 20));
         const compNames = compTickers.map(t => shortName(t, 20));
         let titleText;
         if (targetTickers.length > 1) {
             titleText = targetNames[0] + ' vs ' + targetNames.slice(1).join(', ');
-            if (compNames.length > 0) titleText += ' (vs ' + compNames.join(', ') + ')';
+            if (compNames.length > 0) titleText += ' vs ' + compNames.join(', ');
         } else {
-            titleText = compNames.length > 0 ? `${targetNames[0]} vs ${compNames.join(', ')}` : targetNames[0];
+            titleText = compNames.length > 0 ? `${targetNames[0]} vs ${compNames.join(' vs ')}` : targetNames[0];
         }
         document.getElementById('chart-title').innerText = titleText;
-        document.getElementById('chart-subtitle').innerText = `${subSuffix} · ${periodDisplay}`;
+        document.getElementById('chart-subtitle').innerText = `${subSuffix} · ${periodDisplay}${divLabel}`;
 
         // Dynamic speed: compute interval so step=1 whenever possible (smoothest)
         // Base: 3.0x speed → 55 seconds for any data length
@@ -643,7 +659,7 @@ resetBtn.addEventListener('click', () => {
     loadingSpinner.classList.add('hidden');
     startBtn.classList.add('hidden');
     resetBtn.classList.add('hidden');
-    metricsBar.classList.add('hidden');
+    summaryCards.classList.add('hidden');
     fullscreenBtn.classList.add('hidden');
     eventListPanel.innerHTML = '';
     legendPanel.innerHTML = '';
@@ -657,37 +673,35 @@ function initChart() {
     currentFloatIndex = 0;
     allTickers.forEach(t => {
         seriesCache[t] = [];
-        divSeriesCache[t] = [];
+
     });
     document.getElementById('current-date').innerText = fmtDate(fullData.dates[0]);
     eventListPanel.innerHTML = '';
 
-    const metricsBar = document.getElementById('metrics-bar');
-    metricsBar.classList.remove('hidden');
-    metricsBar.innerHTML = '';
-    targetTickers.forEach(t => {
-        metricsBar.innerHTML += `
-            <div class="metrics-row">
-                <div class="metric"><span class="m-label">CAGR</span><span class="m-value inline-block text-right w-[42px]" style="color:${tickerColors[t]}" id="metric-cagr-${t}">0.00%</span></div>
-                <span class="m-div">│</span>
-                <div class="metric"><span class="m-label">MDD</span><span class="m-value text-[#ff4444] inline-block text-right w-[42px]" id="metric-mdd-${t}">0.00%</span></div>
-                <span class="m-div">│</span>
-                <div class="metric"><span class="m-label">Recovery</span><span class="m-value text-white inline-block text-right w-[28px]" id="metric-rec-${t}">0d</span></div>
-                <span class="m-div div-inv-${t}" style="display:none">│</span>
-                <div class="metric div-inv-${t}" style="display:none"><span class="m-label">Inv</span><span class="m-value text-[#888] inline-block text-right w-[38px]" id="metric-inv-${t}">$0</span></div>
-            </div>
-        `;
+    // Summary cards init
+    summaryCards.classList.remove('hidden');
+    summaryCards.innerHTML = '';
+    let cardsHtml = '<div class="summary-cards-inner">';
+    allTickers.forEach((t, idx) => {
+        if (idx > 0) cardsHtml += '<div class="summary-vs">vs</div>';
+        const color = tickerColors[t];
+        cardsHtml += `<div class="summary-card">
+            <div class="sc-name" style="color:${color}">${shortName(t)}</div>
+            <div class="sc-invested" id="sc-inv-${t}">Invested $0</div>
+            <div class="sc-profit" style="color:${color}" id="sc-profit-${t}">$0</div>
+            <div class="sc-return" style="color:${color}" id="sc-return-${t}">(+0%)</div>
+        </div>`;
     });
-    if (investStrategy !== 'lump') {
-        document.querySelectorAll('[class*="div-inv-"]').forEach(el => el.style.display = '');
-    }
+    cardsHtml += '</div>';
+    summaryCards.innerHTML = cardsHtml;
 
     allTickers.forEach(t => {
         const el = document.getElementById(`val-${t}`);
         if (el) el.innerText = '0.00%';
     });
 
-
+    // Progress bar reset
+    document.getElementById('progress-bar').style.width = '0%';
 
     const lbContainer = document.getElementById('right-leaderboard');
     if (lbContainer) {
@@ -695,9 +709,6 @@ function initChart() {
         allTickers.forEach(ticker => {
             const color = tickerColors[ticker];
             lbContainer.innerHTML += `<div id="lb-item-${ticker}" class="absolute transition-all duration-300 ease-out flex flex-col justify-center" style="top:0px; left:0px; color:${color}; opacity:0;"><div class="font-black text-[9px] uppercase leading-none truncate bg-black/50 px-1 py-0.5 rounded-t">${shortName(ticker)}</div><div id="lb-val-${ticker}" class="font-bold text-[9px] leading-tight text-white bg-black/50 px-1 pb-0.5 rounded-b"></div></div>`;
-            if (showDividends) {
-                lbContainer.innerHTML += `<div id="lb-item-${ticker}-DIV" class="absolute transition-all duration-300 ease-out flex flex-col justify-center" style="top:0px; left:0px; color:${color}; opacity:0;"><div class="font-black text-[9px] uppercase leading-none truncate bg-black/50 px-1 py-0.5 rounded-t">${shortName(ticker)} DIV</div><div id="lb-val-${ticker}-DIV" class="font-bold text-[9px] leading-tight text-white bg-black/50 px-1 pb-0.5 rounded-b"></div></div>`;
-            }
         });
     }
 
@@ -720,17 +731,6 @@ function initChart() {
             s.animation = false;
         }
         series.push(s);
-
-        if (showDividends) {
-            series.push({
-                name: ticker + ' DIV', type: 'line', data: [], smooth: true, symbol: 'none',
-                lineStyle: { width: 1, color: color, type: 'solid', opacity: 0.7, shadowBlur: 3, shadowColor: color },
-                endLabel: { show: false },
-                labelLayout: { moveOverlap: 'shiftY' },
-                z: isP ? 9 : 4,
-                animation: false
-            });
-        }
     });
 
     myChart.setOption({
@@ -752,7 +752,7 @@ function initChart() {
             axisTick: { show: false }
         },
         yAxis: {
-            type: 'value', min: v => showDividends ? 0 : v.min - (v.max - v.min)*0.02, max: v => v.max * 1.35,
+            type: 'value', min: v => v.min - (v.max - v.min)*0.02, max: v => v.max * 1.35,
             splitLine: { lineStyle: { color: '#1a1a1a', type: 'dashed' } },
             axisLabel: { color: '#999', fontWeight: 'bold', fontSize: 9,
                 formatter: v => { if (v >= 1e6) return '$'+(v/1e6).toFixed(1)+'M'; if (v >= 1e3) return '$'+(v/1e3).toFixed(1)+'k'; return '$'+Math.floor(v); }
@@ -819,7 +819,6 @@ function updateChart(now) {
         while (seriesCache[t].length <= currentIndex) {
             let j = seriesCache[t].length;
             seriesCache[t].push([j, fullData.prices[t][j]]);
-            if (showDividends) divSeriesCache[t].push([j, fullData.divPrices[t][j]]);
         }
     });
 
@@ -836,16 +835,6 @@ function updateChart(now) {
         const u = { data: d };
         if (i === 0) u.markPoint = { data: mp, animation: false, label: { show: false } };
         su.push(u);
-
-        if (showDividends) {
-            let dd = divSeriesCache[t].slice(0);
-            if (fraction > 0 && currentIndex + 1 < totalPoints) {
-                let dp0 = fullData.divPrices[t][currentIndex];
-                let dp1 = fullData.divPrices[t][currentIndex + 1];
-                dd.push([currentFloatIndex, dp0 + (dp1 - dp0) * fraction]);
-            }
-            su.push({ data: dd });
-        }
     });
 
     myChart.setOption({ xAxis: { max: xLimit }, series: su });
@@ -858,22 +847,16 @@ function updateChart(now) {
         allTickers.forEach(t => {
             const v = fullData.prices[t][Math.min(currentIndex, fullData.prices[t].length - 1)];
             items.push({ t: t, v: v, label: shortName(t) });
-            if (showDividends) {
-                const dv = fullData.divPrices[t][Math.min(currentIndex, fullData.divPrices[t].length - 1)];
-                items.push({ t: t + '-DIV', v: dv, label: shortName(t) + ' DIV', isDiv: true });
-            }
         });
         items.sort((a,b) => b.v - a.v);
 
         let placed = [];
         const LABEL_H = 22;
         const chartH = myChart.getHeight();
-        const MAX_Y = chartH - 44 - LABEL_H; // Prevent label from spilling into X-axis area
+        const MAX_Y = chartH - 44 - LABEL_H;
 
-        // Pass 1: compute positions with vertical collision resolution
         items.forEach(item => {
-            const tickerKey = item.t.replace('-DIV', '');
-            const sourceArr = item.isDiv ? fullData.divPrices[tickerKey] : fullData.prices[tickerKey];
+            const sourceArr = fullData.prices[item.t];
             const startIdx = Math.max(0, currentIndex - 11);
             const window = sourceArr.slice(startIdx, currentIndex + 1);
             const avgV = window.reduce((a, b) => a + b, 0) / window.length;
@@ -890,7 +873,6 @@ function updateChart(now) {
             placed.push({ item, x, y });
         });
 
-        // Pass 2: clamp bottom overflow
         if (placed.length > 0) {
             let overflow = placed[placed.length - 1].y - MAX_Y;
             if (overflow > 0) {
@@ -898,7 +880,6 @@ function updateChart(now) {
             }
         }
 
-        // Pass 3: apply DOM
         const chartW = myChart.getWidth();
         placed.forEach(p => {
             const el = document.getElementById(`lb-item-${p.item.t}`);
@@ -937,60 +918,34 @@ function updateChart(now) {
 
     document.getElementById('current-date').innerText = fmtDate(fullData.dates[currentIndex]);
 
+    // Progress bar
+    const progressPct = totalPoints > 1 ? (currentIndex / (totalPoints - 1)) * 100 : 0;
+    document.getElementById('progress-bar').style.width = progressPct + '%';
+
     // Events
     eventListPanel.innerHTML = curEvents.slice(-6).map(e => {
         const c = e.type === 'drop' ? 'text-[#ff4444]' : 'text-[#00a8ff]';
         return `<div class="${c} bg-black/60 border border-gray-800 px-1.5 py-0 rounded backdrop-blur-sm shadow mb-[1px]">${fmtDate(e.date)} : ${e.label}</div>`;
     }).join('');
 
-    // Metrics — use actual calendar dates for CAGR and Recovery
-    targetTickers.forEach(t => {
-        const pp = fullData.prices[t];
-        const pi = fullData.invested[t];
-        let peak = 0, mdd = 0;
-        let peakIdx = 0, maxRecoveryDays = 0;
+    // Summary cards — show company name, invested, profit (return%)
+    allTickers.forEach(t => {
+        const latestVal = fullData.prices[t][Math.min(currentIndex, fullData.prices[t].length - 1)];
+        const latestInv = fullData.invested[t][Math.min(currentIndex, fullData.invested[t].length - 1)];
+        const profit = latestVal - latestInv;
+        const returnPct = latestInv > 0 ? Math.round(((latestVal - latestInv) / latestInv) * 100) : 0;
+        const sign = returnPct > 0 ? '+' : '';
+        const color = tickerColors[t];
+        const profitColor = profit >= 0 ? color : '#ff4444';
 
-        for (let i = 0; i <= currentIndex && i < pp.length; i++) {
-            const p = pp[i];
-            if (p >= peak) {
-                // Recovered or new high: measure recovery duration in real calendar days
-                if (i > 0 && peakIdx < i) {
-                    const recDays = Math.round((new Date(fullData.dates[i]) - new Date(fullData.dates[peakIdx])) / 86400000);
-                    if (recDays > maxRecoveryDays) maxRecoveryDays = recDays;
-                }
-                peak = p; peakIdx = i;
-            }
-            const dd = (p - peak) / peak;
-            if (dd < mdd) mdd = dd;
-        }
-        // If still in drawdown at current index, count ongoing recovery
-        if (pp[Math.min(currentIndex, pp.length-1)] < peak && peakIdx <= currentIndex) {
-            const ongoingDays = Math.round((new Date(fullData.dates[Math.min(currentIndex, pp.length-1)]) - new Date(fullData.dates[peakIdx])) / 86400000);
-            if (ongoingDays > maxRecoveryDays) maxRecoveryDays = ongoingDays;
-        }
+        const elInv = document.getElementById(`sc-inv-${t}`);
+        if (elInv) elInv.innerText = `Invested ${fmtDollar(latestInv)}`;
 
-        const latestVal = pp[Math.min(currentIndex, pp.length-1)];
-        const latestInv = pi[Math.min(currentIndex, pi.length-1)];
+        const elProfit = document.getElementById(`sc-profit-${t}`);
+        if (elProfit) { elProfit.innerText = fmtDollar(latestVal); elProfit.style.color = profitColor; }
 
-        // CAGR using real calendar dates
-        const startDate = new Date(fullData.dates[0]);
-        const curDate = new Date(fullData.dates[Math.min(currentIndex, fullData.dates.length-1)]);
-        const yrs = (curDate - startDate) / (365.25 * 24 * 60 * 60 * 1000);
-        const cagr = yrs > 0.01 ? Math.pow(latestVal / latestInv, 1 / yrs) - 1 : 0;
-        
-        const elCagr = document.getElementById(`metric-cagr-${t}`);
-        if(elCagr) elCagr.innerText = (cagr * 100).toFixed(2) + '%';
-        
-        const elMdd = document.getElementById(`metric-mdd-${t}`);
-        if(elMdd) elMdd.innerText = (mdd * 100).toFixed(2) + '%';
-        
-        const elRec = document.getElementById(`metric-rec-${t}`);
-        if(elRec) elRec.innerText = maxRecoveryDays + 'd';
-
-        if (investStrategy !== 'lump') {
-            const elInv = document.getElementById(`metric-inv-${t}`);
-            if(elInv) elInv.innerText = fmtShort(latestInv);
-        }
+        const elReturn = document.getElementById(`sc-return-${t}`);
+        if (elReturn) { elReturn.innerText = `(${sign}${returnPct}%)`; elReturn.style.color = profitColor; }
     });
 }
 

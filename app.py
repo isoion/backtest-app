@@ -124,9 +124,10 @@ def get_backtest_data():
     comp_str = request.args.get('comp', '').upper()
     period_str = request.args.get('period', '20')
 
-    # 쉼표로 구분된 다중 티커 파싱
-    targets = [t.strip() for t in target_str.split(',') if t.strip()]
-    comps = [c.strip() for c in comp_str.split(',') if c.strip()]
+    # 쉼표 또는 공백으로 구분된 다중 티커 파싱
+    import re
+    targets = [t.strip() for t in re.split(r'[,\s]+', target_str) if t.strip()]
+    comps = [c.strip() for c in re.split(r'[,\s]+', comp_str) if c.strip()]
     all_tickers = targets + comps
 
     if not targets:
